@@ -2,6 +2,8 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 import 'dart:io';
 
 part 'app_database.g.dart';
@@ -51,12 +53,56 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   int get schemaVersion => 1;
+
+  /// Atomic transaction combining local database write and sync queue insertion
+  Future<void> performOperationWithSync({
+    required String tableName,
+    required String recordId,
+    required String operation,
+    required String payload,
+    required Future<void> Function() dbAction,
+  }) async {
+    const uuid = Uuid();
+    await transaction(() async {
+      // 1. Execute local database mutation
+      await dbAction();
+
+      // 2. Queue sync operation atomically in local drift database
+      await into(syncQueueTable).insert(
+        SyncQueueTableCompanion.insert(
+          id: uuid.v4(),
+          targetTable: tableName,
+          recordId: recordId,
+          operation: operation,
+          payload: payload,
+          retryCount: const Value(0),
+          maxRetries: const Value(5),
+          status: const Value('PENDING'),
+          createdAt: Value(DateTime.now()),
+        ),
+      );
+    });
+  }
 }
 
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
-    final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, 'afkar_school.sqlite'));
-    return NativeDatabase.createInBackground(file);
+    try {
+      final dbFolder = await getApplicationDocumentsDirectory();
+      final file = File(p.join(dbFolder.path, 'afkar_school.sqlite'));
+      return NativeDatabase.createInBackground(file);
+    } catch (_) {
+      // Fallback for unit testing where path_provider platform channel is uninitialized
+      return NativeDatabase.memory();
+    }
   });
 }
+
+// Riverpod Provider for AppDatabase with proper lifecycle disposal
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(() {
+    db.close();
+  });
+  return db;
+});

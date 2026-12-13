@@ -4,15 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:afkar_school_management/main.dart';
 
 void main() {
-  testWidgets('School Management App startup test', (WidgetTester tester) async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('School Management App redirects to login when unauthenticated', (WidgetTester tester) async {
     // Build our app and trigger a frame.
     await tester.pumpWidget(
       const ProviderScope(
         child: SchoolManagementApp(),
       ),
     );
+    await tester.pumpAndSettle();
 
-    // Verify that dashboard title is shown
-    expect(find.text('نظام إدارة المدارس والمعاهد - أفكار'), findsOneWidget);
+    // Verify that login screen is shown when unauthenticated
+    expect(find.text('تسجيل الدخول للنظام'), findsOneWidget);
   });
 }
