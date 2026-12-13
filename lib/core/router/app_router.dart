@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
-import '../../features/auth/data/auth_repository.dart';
 import '../network/supabase_config.dart';
 
 class GoRouterRefreshStream extends ChangeNotifier {
@@ -24,9 +23,6 @@ class GoRouterRefreshStream extends ChangeNotifier {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
-  // Watch auth state changes to trigger router refresh
-  ref.watch(authStateChangesProvider);
-
   // Bind refresh stream to Supabase onAuthStateChange
   Stream<dynamic> authStream;
   try {
@@ -35,9 +31,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     authStream = const Stream.empty();
   }
 
-  return GoRouter(
+  final refreshListenable = GoRouterRefreshStream(authStream);
+  final router = GoRouter(
     initialLocation: '/',
-    refreshListenable: GoRouterRefreshStream(authStream),
+    refreshListenable: refreshListenable,
     redirect: (context, state) {
       bool isLoggedIn = false;
       try {
@@ -70,4 +67,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+
+  // Dispose both objects owned by this provider.
+  ref.onDispose(() {
+    router.dispose();
+    refreshListenable.dispose();
+  });
+
+  return router;
 });

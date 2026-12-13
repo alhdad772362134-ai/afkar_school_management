@@ -5,7 +5,29 @@
 
 BEGIN;
 
--- 1. Clean up any old helper functions mistakenly created in schema 'auth' in migration 001
+-- Remove policies that depend on the legacy auth-schema helper functions
+-- before attempting to drop those functions.
+DROP POLICY IF EXISTS "Users can view their organizations" ON public.organizations;
+DROP POLICY IF EXISTS "Users can view branches in their organization" ON public.branches;
+DROP POLICY IF EXISTS "Users can view memberships in their organization" ON public.memberships;
+
+-- The sync queue is intentionally device-local (Drift). Do not silently
+-- discard queued work: abort if the legacy cloud table contains any rows.
+DO $
+DECLARE
+    v_has_rows BOOLEAN;
+BEGIN
+    IF to_regclass('public.sync_queue') IS NOT NULL THEN
+        EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.sync_queue LIMIT 1)' INTO v_has_rows;
+        IF v_has_rows THEN
+            RAISE EXCEPTION 'MIGRATION ABORTED: public.sync_queue contains data. Export/reconcile it before removing the legacy cloud queue.';
+        END IF;
+        EXECUTE 'DROP POLICY IF EXISTS "Users can manage their sync queue" ON public.sync_queue';
+        EXECUTE 'DROP TABLE public.sync_queue';
+    END IF;
+END $;
+
+-- Drop legacy helpers only after their dependent policies have been removed.
 DROP FUNCTION IF EXISTS auth.user_belongs_to_org(UUID);
 DROP FUNCTION IF EXISTS auth.user_belongs_to_branch(UUID);
 
@@ -51,7 +73,8 @@ DECLARE
 BEGIN
     SELECT organization_id, is_system INTO v_role_org_id, v_is_system
     FROM public.roles
-    WHERE id = NEW.role_id;
+    WHERE id = NEW.role_id
+    FOR KEY SHARE;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Role ID % does not exist', NEW.role_id;
@@ -82,8 +105,11 @@ CREATE OR REPLACE FUNCTION public.prevent_role_org_change()
 RETURNS TRIGGER AS $$
 BEGIN
     IF OLD.organization_id IS DISTINCT FROM NEW.organization_id THEN
-        IF EXISTS (SELECT 1 FROM public.memberships WHERE role_id = NEW.id) THEN
-            RAISE EXCEPTION 'Cannot change organization_id of a role that has active memberships';
+        -- UPDATE holds a conflicting row lock on this role. Membership inserts
+        -- acquire FOR KEY SHARE in verify_membership_role_consistency, serializing
+        -- both operations and closing the check/insert race.
+        IF EXISTS (SELECT 1 FROM public.memberships WHERE role_id = OLD.id) THEN
+            RAISE EXCEPTION 'Cannot change organization_id of a role that has memberships';
         END IF;
     END IF;
     RETURN NEW;
