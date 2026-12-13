@@ -13,7 +13,7 @@ DROP POLICY IF EXISTS "Users can view memberships in their organization" ON publ
 
 -- The sync queue is intentionally device-local (Drift). Do not silently
 -- discard queued work: abort if the legacy cloud table contains any rows.
-DO $
+DO $sync_queue_guard$
 DECLARE
     v_has_rows BOOLEAN;
 BEGIN
@@ -25,7 +25,7 @@ BEGIN
         EXECUTE 'DROP POLICY IF EXISTS "Users can manage their sync queue" ON public.sync_queue';
         EXECUTE 'DROP TABLE public.sync_queue';
     END IF;
-END $;
+END $sync_queue_guard$;
 
 -- Drop legacy helpers only after their dependent policies have been removed.
 DROP FUNCTION IF EXISTS auth.user_belongs_to_org(UUID);
@@ -106,7 +106,7 @@ RETURNS TRIGGER AS $$
 BEGIN
     IF OLD.organization_id IS DISTINCT FROM NEW.organization_id THEN
         -- UPDATE holds a conflicting row lock on this role. Membership inserts
-        -- acquire FOR KEY SHARE in verify_membership_role_consistency, serializing
+        -- acquire FOR SHARE in verify_membership_role_consistency, serializing
         -- both operations and closing the check/insert race.
         IF EXISTS (SELECT 1 FROM public.memberships WHERE role_id = OLD.id) THEN
             RAISE EXCEPTION 'Cannot change organization_id of a role that has memberships';
