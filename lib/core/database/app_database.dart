@@ -1,10 +1,10 @@
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
-import 'dart:io';
+
+import 'connection/unsupported.dart'
+    if (dart.library.io) 'connection/native.dart'
+    if (dart.library.html) 'connection/web.dart' as conn;
 
 part 'app_database.g.dart';
 
@@ -49,7 +49,7 @@ class SyncQueueTable extends Table {
 
 @DriftDatabase(tables: [LocalOrganizations, LocalBranches, SyncQueueTable])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  AppDatabase() : super(conn.openConnection());
 
   @override
   int get schemaVersion => 1;
@@ -84,23 +84,6 @@ class AppDatabase extends _$AppDatabase {
       );
     });
   }
-}
-
-LazyDatabase _openConnection() {
-  return LazyDatabase(() async {
-    // Check if running in test environment
-    final isTest = Platform.environment.containsKey('FLUTTER_TEST') ||
-        Platform.executable.contains('test');
-
-    if (isTest) {
-      return NativeDatabase.memory();
-    }
-
-    // Production / Normal run: strictly enforce local file storage
-    final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, 'afkar_school.sqlite'));
-    return NativeDatabase.createInBackground(file);
-  });
 }
 
 // Riverpod Provider for AppDatabase with proper lifecycle disposal

@@ -1,8 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseConfig {
-  // Placeholder public configuration values (Replace with actual project url and anon/publishable key before production)
-  // NEVER put service_role or any secret keys here.
   static const String supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
     defaultValue: 'https://placeholder.supabase.co',
@@ -13,15 +11,33 @@ class SupabaseConfig {
     defaultValue: 'placeholder-anon-key',
   );
 
+  static bool _isInitialized = false;
+  static Object? _initializationError;
+
+  static bool get isInitialized => _isInitialized;
+  static Object? get initializationError => _initializationError;
+
   static Future<void> initialize() async {
-    await Supabase.initialize(
-      url: supabaseUrl,
-      publishableKey: supabaseAnonKey,
-      authOptions: const FlutterAuthClientOptions(
-        authFlowType: AuthFlowType.pkce,
-      ),
-    );
+    try {
+      await Supabase.initialize(
+        url: supabaseUrl,
+        publishableKey: supabaseAnonKey,
+        authOptions: const FlutterAuthClientOptions(
+          authFlowType: AuthFlowType.pkce,
+        ),
+      );
+      _isInitialized = true;
+    } catch (e) {
+      _isInitialized = false;
+      _initializationError = e;
+      rethrow;
+    }
   }
 
-  static SupabaseClient get client => Supabase.instance.client;
+  static SupabaseClient get client {
+    if (!_isInitialized) {
+      throw StateError('Supabase is not initialized or initialization failed: $_initializationError');
+    }
+    return Supabase.instance.client;
+  }
 }

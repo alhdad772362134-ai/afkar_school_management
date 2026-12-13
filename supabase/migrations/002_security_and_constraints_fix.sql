@@ -1,17 +1,15 @@
 -- ============================================================================
 -- Afkar School Management - Migration 002: Security, RLS & Constraints Fix
--- Designed to be run in a single transaction (BEGIN ... COMMIT).
--- Requires PostgreSQL 15+ for NULLS NOT DISTINCT.
+-- Safe for existing data, strict security, schema public helper functions, and atomic constraints.
 -- ============================================================================
 
 BEGIN;
 
--- 1. Safety check for cloud sync_queue
--- Note: sync_queue is strictly local in Drift. If a cloud sync_queue table exists from an earlier draft,
--- we drop it after documenting that cloud sync queue is replaced by local Drift sync queue.
-DROP TABLE IF EXISTS sync_queue CASCADE;
+-- 1. Clean up any old helper functions mistakenly created in schema 'auth' in migration 001
+DROP FUNCTION IF EXISTS auth.user_belongs_to_org(UUID);
+DROP FUNCTION IF EXISTS auth.user_belongs_to_branch(UUID);
 
--- 2. Secure SECURITY DEFINER Functions with SET search_path = '' and Fully Qualified Names
+-- 2. Create secure helper functions strictly in schema 'public' with SET search_path = ''
 CREATE OR REPLACE FUNCTION public.user_belongs_to_org(org_id UUID)
 RETURNS BOOLEAN AS $$
 BEGIN
@@ -99,7 +97,6 @@ CREATE TRIGGER tr_prevent_role_org_change
     EXECUTE FUNCTION public.prevent_role_org_change();
 
 -- 4. Branch Composite Key and Memberships Composite Foreign Key
--- Add unique constraint on branches(id, organization_id) if not exists
 DO $$
 BEGIN
     IF NOT EXISTS (
@@ -124,7 +121,6 @@ BEGIN
     END IF;
 END $$;
 
--- Add composite foreign key on memberships(branch_id, organization_id)
 ALTER TABLE public.memberships DROP CONSTRAINT IF EXISTS memberships_branch_org_fkey;
 ALTER TABLE public.memberships
     ADD CONSTRAINT memberships_branch_org_fkey
@@ -156,16 +152,42 @@ ALTER TABLE public.memberships
     ADD CONSTRAINT memberships_user_org_branch_unique
     UNIQUE NULLS NOT DISTINCT (user_id, organization_id, branch_id);
 
--- 6. Comprehensive RLS Policies
+-- 6. Comprehensive RLS Policies using public helper functions
+DROP POLICY IF EXISTS "Users can view their organizations" ON public.organizations;
+DROP POLICY IF EXISTS "Users can view branches in their organization" ON public.branches;
+DROP POLICY IF EXISTS "Users can view own profile and colleagues in same org" ON public.profiles;
+DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
+DROP POLICY IF EXISTS "Users can view memberships in their organization" ON public.memberships;
 DROP POLICY IF EXISTS "Users can view roles in their org or global roles" ON public.roles;
 DROP POLICY IF EXISTS "Authenticated users can view permissions" ON public.permissions;
 DROP POLICY IF EXISTS "Authenticated users can view role permissions" ON public.role_permissions;
-DROP POLICY IF EXISTS "Users can view memberships in their organization" ON public.memberships;
 
+ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.branches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.permissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.role_permissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.memberships ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view their organizations" ON public.organizations
+    FOR SELECT USING (public.user_belongs_to_org(id));
+
+CREATE POLICY "Users can view branches in their organization" ON public.branches
+    FOR SELECT USING (public.user_belongs_to_org(organization_id));
+
+CREATE POLICY "Users can view own profile and colleagues in same org" ON public.profiles
+    FOR SELECT USING (
+        id = auth.uid() OR
+        EXISTS (
+            SELECT 1 FROM public.memberships m1
+            JOIN public.memberships m2 ON m1.organization_id = m2.organization_id
+            WHERE m1.user_id = auth.uid() AND m2.user_id = profiles.id AND m1.is_active = TRUE AND m2.is_active = TRUE
+        )
+    );
+
+CREATE POLICY "Users can update own profile" ON public.profiles
+    FOR UPDATE USING (id = auth.uid());
 
 CREATE POLICY "Users can view roles in their org or global roles" ON public.roles
     FOR SELECT USING (
