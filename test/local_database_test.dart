@@ -13,8 +13,7 @@ void main() {
     await database.close();
   });
 
-  test('Drift atomic transaction and local sync queue test', () async {
-    // Perform operation with sync inside atomic transaction
+  test('Drift atomic transaction and local sync queue success test', () async {
     await database.performOperationWithSync(
       tableName: 'local_organizations',
       recordId: 'org-uuid-123',
@@ -31,15 +30,48 @@ void main() {
       },
     );
 
-    // Verify local organization was inserted
     final orgs = await database.select(database.localOrganizations).get();
     expect(orgs.length, 1);
     expect(orgs.first.name, 'Test School');
 
-    // Verify sync queue item was inserted atomically
     final queueItems = await database.select(database.syncQueueTable).get();
     expect(queueItems.length, 1);
     expect(queueItems.first.targetTable, 'local_organizations');
     expect(queueItems.first.status, 'PENDING');
+  });
+
+  test('Drift atomic transaction rollback test on dbAction failure', () async {
+    bool exceptionThrown = false;
+
+    try {
+      await database.performOperationWithSync(
+        tableName: 'local_organizations',
+        recordId: 'org-uuid-fail',
+        operation: 'INSERT',
+        payload: '{"name": "Fail School"}',
+        dbAction: () async {
+          await database.into(database.localOrganizations).insert(
+                LocalOrganizationsCompanion.insert(
+                  id: 'org-uuid-fail',
+                  name: 'Fail School',
+                  code: 'SCH-FAIL',
+                ),
+              );
+          throw Exception('Simulated DB failure');
+        },
+      );
+    } catch (e) {
+      exceptionThrown = true;
+    }
+
+    expect(exceptionThrown, isTrue);
+
+    // Verify local organization was rolled back
+    final orgs = await database.select(database.localOrganizations).get();
+    expect(orgs.length, 0);
+
+    // Verify sync queue item was rolled back
+    final queueItems = await database.select(database.syncQueueTable).get();
+    expect(queueItems.length, 0);
   });
 }

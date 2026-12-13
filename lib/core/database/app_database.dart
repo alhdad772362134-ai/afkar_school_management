@@ -54,7 +54,8 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 1;
 
-  /// Atomic transaction combining local database write and sync queue insertion
+  /// Atomic transaction combining local database write and sync queue insertion.
+  /// Rolls back both if any error occurs.
   Future<void> performOperationWithSync({
     required String tableName,
     required String recordId,
@@ -87,14 +88,18 @@ class AppDatabase extends _$AppDatabase {
 
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
-    try {
-      final dbFolder = await getApplicationDocumentsDirectory();
-      final file = File(p.join(dbFolder.path, 'afkar_school.sqlite'));
-      return NativeDatabase.createInBackground(file);
-    } catch (_) {
-      // Fallback for unit testing where path_provider platform channel is uninitialized
+    // Check if running in test environment
+    final isTest = Platform.environment.containsKey('FLUTTER_TEST') ||
+        Platform.executable.contains('test');
+
+    if (isTest) {
       return NativeDatabase.memory();
     }
+
+    // Production / Normal run: strictly enforce local file storage
+    final dbFolder = await getApplicationDocumentsDirectory();
+    final file = File(p.join(dbFolder.path, 'afkar_school.sqlite'));
+    return NativeDatabase.createInBackground(file);
   });
 }
 

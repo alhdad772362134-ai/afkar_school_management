@@ -1,9 +1,14 @@
 -- ============================================================================
 -- Afkar School Management - Migration 002: Security, RLS & Constraints Fix
--- Safe for existing data, strict security, and local-only sync queue design.
+-- Designed to be run in a single transaction (BEGIN ... COMMIT).
+-- Requires PostgreSQL 15+ for NULLS NOT DISTINCT.
 -- ============================================================================
 
--- 1. Remove cloud sync_queue table if it exists (Sync queue is strictly local in Drift per architecture)
+BEGIN;
+
+-- 1. Safety check for cloud sync_queue
+-- Note: sync_queue is strictly local in Drift. If a cloud sync_queue table exists from an earlier draft,
+-- we drop it after documenting that cloud sync queue is replaced by local Drift sync queue.
 DROP TABLE IF EXISTS sync_queue CASCADE;
 
 -- 2. Secure SECURITY DEFINER Functions with SET search_path = '' and Fully Qualified Names
@@ -33,14 +38,13 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
 
--- Revoke execute from public and grant to authenticated
 REVOKE EXECUTE ON FUNCTION public.user_belongs_to_org(UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.user_belongs_to_org(UUID) TO authenticated;
 
 REVOKE EXECUTE ON FUNCTION public.user_belongs_to_branch(UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.user_belongs_to_branch(UUID) TO authenticated;
 
--- 3. Role Consistency Trigger Function (Ensures role belongs to membership organization or is global system role)
+-- 3. Role Consistency & Protection Triggers
 CREATE OR REPLACE FUNCTION public.verify_membership_role_consistency()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -55,7 +59,12 @@ BEGIN
         RAISE EXCEPTION 'Role ID % does not exist', NEW.role_id;
     END IF;
 
-    -- Role must be global (organization_id IS NULL) or belong to the same organization
+    -- Global roles (organization_id IS NULL) are only permitted if is_system = TRUE
+    IF v_role_org_id IS NULL AND v_is_system IS NOT TRUE THEN
+        RAISE EXCEPTION 'Global role must have is_system = TRUE';
+    END IF;
+
+    -- Organization-specific roles must match membership organization
     IF v_role_org_id IS NOT NULL AND v_role_org_id <> NEW.organization_id THEN
         RAISE EXCEPTION 'Role organization (%) does not match membership organization (%)', v_role_org_id, NEW.organization_id;
     END IF;
@@ -70,30 +79,97 @@ CREATE TRIGGER tr_verify_membership_role
     FOR EACH ROW
     EXECUTE FUNCTION public.verify_membership_role_consistency();
 
--- 4. Handle Unique Constraint with branch_id = NULL using NULLS NOT DISTINCT
--- First check if old unique constraint exists and drop it safely
-ALTER TABLE public.memberships DROP CONSTRAINT IF EXISTS memberships_user_id_organization_id_branch_id_key;
+-- Prevent changing role organization_id if memberships exist referencing it
+CREATE OR REPLACE FUNCTION public.prevent_role_org_change()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF OLD.organization_id IS DISTINCT FROM NEW.organization_id THEN
+        IF EXISTS (SELECT 1 FROM public.memberships WHERE role_id = NEW.id) THEN
+            RAISE EXCEPTION 'Cannot change organization_id of a role that has active memberships';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
 
--- Add robust unique constraint treating NULL branch_id as distinct value
+DROP TRIGGER IF EXISTS tr_prevent_role_org_change ON public.roles;
+CREATE TRIGGER tr_prevent_role_org_change
+    BEFORE UPDATE ON public.roles
+    FOR EACH ROW
+    EXECUTE FUNCTION public.prevent_role_org_change();
+
+-- 4. Branch Composite Key and Memberships Composite Foreign Key
+-- Add unique constraint on branches(id, organization_id) if not exists
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'branches_id_org_idx'
+    ) THEN
+        ALTER TABLE public.branches ADD CONSTRAINT branches_id_org_idx UNIQUE (id, organization_id);
+    END IF;
+END $$;
+
+-- Check and abort if any membership has a branch_id that does not belong to its organization
+DO $$
+DECLARE
+    v_invalid_count INT;
+BEGIN
+    SELECT COUNT(*) INTO v_invalid_count
+    FROM public.memberships m
+    JOIN public.branches b ON b.id = m.branch_id
+    WHERE m.organization_id <> b.organization_id;
+
+    IF v_invalid_count > 0 THEN
+        RAISE EXCEPTION 'MIGRATION ABORTED: Found % memberships where branch organization does not match membership organization. Manual review required.', v_invalid_count;
+    END IF;
+END $$;
+
+-- Add composite foreign key on memberships(branch_id, organization_id)
+ALTER TABLE public.memberships DROP CONSTRAINT IF EXISTS memberships_branch_org_fkey;
+ALTER TABLE public.memberships
+    ADD CONSTRAINT memberships_branch_org_fkey
+    FOREIGN KEY (branch_id, organization_id)
+    REFERENCES public.branches(id, organization_id)
+    ON DELETE CASCADE;
+
+-- 5. Duplicate Memberships Check & NULLS NOT DISTINCT Unique Constraint
+DO $$
+DECLARE
+    v_dup_count INT;
+BEGIN
+    SELECT COUNT(*) INTO v_dup_count FROM (
+        SELECT user_id, organization_id, branch_id
+        FROM public.memberships
+        GROUP BY user_id, organization_id, branch_id
+        HAVING COUNT(*) > 1
+    ) t;
+
+    IF v_dup_count > 0 THEN
+        RAISE EXCEPTION 'MIGRATION ABORTED: Found % duplicate membership records. Resolve duplicates before applying unique constraint.', v_dup_count;
+    END IF;
+END $$;
+
+ALTER TABLE public.memberships DROP CONSTRAINT IF EXISTS memberships_user_id_organization_id_branch_id_key;
+ALTER TABLE public.memberships DROP CONSTRAINT IF EXISTS memberships_user_org_branch_unique;
+
 ALTER TABLE public.memberships
     ADD CONSTRAINT memberships_user_org_branch_unique
     UNIQUE NULLS NOT DISTINCT (user_id, organization_id, branch_id);
 
--- 5. Comprehensive & Secure RLS Policies for Roles, Permissions, and Memberships
-
--- Clean existing policies to avoid conflicts
-DROP POLICY IF EXISTS "Users can view roles in their organization" ON public.roles;
-DROP POLICY IF EXISTS "Users can view permissions" ON public.permissions;
-DROP POLICY IF EXISTS "Users can view role permissions" ON public.role_permissions;
+-- 6. Comprehensive RLS Policies
+DROP POLICY IF EXISTS "Users can view roles in their org or global roles" ON public.roles;
+DROP POLICY IF EXISTS "Authenticated users can view permissions" ON public.permissions;
+DROP POLICY IF EXISTS "Authenticated users can view role permissions" ON public.role_permissions;
 DROP POLICY IF EXISTS "Users can view memberships in their organization" ON public.memberships;
 
 ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.permissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.role_permissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.memberships ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Users can view roles in their org or global roles" ON public.roles
     FOR SELECT USING (
-        organization_id IS NULL OR public.user_belongs_to_org(organization_id)
+        (organization_id IS NULL AND is_system = TRUE) OR public.user_belongs_to_org(organization_id)
     );
 
 CREATE POLICY "Authenticated users can view permissions" ON public.permissions
@@ -104,9 +180,11 @@ CREATE POLICY "Authenticated users can view role permissions" ON public.role_per
         EXISTS (
             SELECT 1 FROM public.roles r
             WHERE r.id = role_permissions.role_id
-              AND (r.organization_id IS NULL OR public.user_belongs_to_org(r.organization_id))
+              AND ((r.organization_id IS NULL AND r.is_system = TRUE) OR public.user_belongs_to_org(r.organization_id))
         )
     );
 
 CREATE POLICY "Users can view memberships in their organization" ON public.memberships
     FOR SELECT USING (public.user_belongs_to_org(organization_id));
+
+COMMIT;
