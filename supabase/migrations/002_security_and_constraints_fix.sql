@@ -74,7 +74,7 @@ BEGIN
     SELECT organization_id, is_system INTO v_role_org_id, v_is_system
     FROM public.roles
     WHERE id = NEW.role_id
-    FOR KEY SHARE;
+    FOR SHARE;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Role ID % does not exist', NEW.role_id;
