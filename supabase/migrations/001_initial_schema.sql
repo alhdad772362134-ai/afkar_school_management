@@ -82,88 +82,21 @@ CREATE TABLE IF NOT EXISTS memberships (
     UNIQUE(user_id, organization_id, branch_id)
 );
 
--- 8. Sync Queue Table (جدول قائمة عمليات المزامنة للعمل دون إنترنت)
-CREATE TABLE IF NOT EXISTS sync_queue (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    table_name VARCHAR(100) NOT NULL,
-    record_id UUID NOT NULL,
-    operation VARCHAR(20) NOT NULL CHECK (operation IN ('INSERT', 'UPDATE', 'DELETE')),
-    payload JSONB NOT NULL,
-    retry_count INT DEFAULT 0,
-    max_retries INT DEFAULT 5,
-    status VARCHAR(20) DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'SYNCING', 'COMPLETED', 'FAILED')),
-    error_message TEXT,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
-);
+-- The synchronization queue is device-local and belongs only in Drift/SQLite.
+-- It is deliberately NOT created in Supabase. Never expose a shared cloud queue
+-- with permissive policies: each device owns its own pending operations.
 
 -- ============================================================================
--- Row Level Security (RLS) Policies
+-- Row Level Security
 -- ============================================================================
-
-ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE branches ENABLE ROW LEVEL SECURITY;
-ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE roles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE permissions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE role_permissions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE memberships ENABLE ROW LEVEL SECURITY;
-ALTER TABLE sync_queue ENABLE ROW LEVEL SECURITY;
-
--- Helper function: Check if current user is member of organization
-CREATE OR REPLACE FUNCTION auth.user_belongs_to_org(org_id UUID)
-RETURNS BOOLEAN AS $$
-BEGIN
-    RETURN EXISTS (
-        SELECT 1 FROM memberships
-        WHERE user_id = auth.uid()
-          AND organization_id = org_id
-          AND is_active = TRUE
-    );
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
--- Helper function: Check if current user has access to branch
-CREATE OR REPLACE FUNCTION auth.user_belongs_to_branch(b_id UUID)
-RETURNS BOOLEAN AS $$
-BEGIN
-    RETURN EXISTS (
-        SELECT 1 FROM memberships m
-        JOIN branches b ON b.organization_id = m.organization_id
-        WHERE m.user_id = auth.uid()
-          AND m.is_active = TRUE
-          AND (m.branch_id IS NULL OR m.branch_id = b_id)
-          AND b.id = b_id
-    );
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
--- Organizations Policies
-CREATE POLICY "Users can view their organizations" ON organizations
-    FOR SELECT USING (auth.user_belongs_to_org(id));
-
--- Branches Policies
-CREATE POLICY "Users can view branches in their organization" ON branches
-    FOR SELECT USING (auth.user_belongs_to_org(organization_id));
-
--- Profiles Policies
-CREATE POLICY "Users can view own profile and colleagues in same org" ON profiles
-    FOR SELECT USING (
-        id = auth.uid() OR
-        EXISTS (
-            SELECT 1 FROM memberships m1
-            JOIN memberships m2 ON m1.organization_id = m2.organization_id
-            WHERE m1.user_id = auth.uid() AND m2.user_id = profiles.id AND m1.is_active = TRUE AND m2.is_active = TRUE
-        )
-    );
-
-CREATE POLICY "Users can update own profile" ON profiles
-    FOR UPDATE USING (id = auth.uid());
-
--- Memberships Policies
-CREATE POLICY "Users can view memberships in their organization" ON memberships
-    FOR SELECT USING (auth.user_belongs_to_org(organization_id));
-
--- Sync Queue Policies (User specific local sync queue)
-CREATE POLICY "Users can manage their sync queue" ON sync_queue
-    FOR ALL USING (true);
+-- Enable RLS immediately. This initial migration intentionally creates NO
+-- client policies and NO SECURITY DEFINER helpers. PostgreSQL therefore
+-- denies client access by default until migration 002 installs the reviewed,
+-- narrowly-scoped policies and helper functions.
+ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.branches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.permissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.role_permissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.memberships ENABLE ROW LEVEL SECURITY;

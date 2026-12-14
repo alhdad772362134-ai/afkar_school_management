@@ -196,27 +196,35 @@ ALTER TABLE public.permissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.role_permissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.memberships ENABLE ROW LEVEL SECURITY;
 
+-- Client policies are explicitly limited to authenticated users.
 CREATE POLICY "Users can view their organizations" ON public.organizations
-    FOR SELECT USING (public.user_belongs_to_org(id));
+    FOR SELECT TO authenticated
+    USING (public.user_belongs_to_org(id));
 
 CREATE POLICY "Users can view branches in their organization" ON public.branches
-    FOR SELECT USING (public.user_belongs_to_org(organization_id));
+    FOR SELECT TO authenticated
+    USING (public.user_belongs_to_org(organization_id));
 
 CREATE POLICY "Users can view own profile and colleagues in same org" ON public.profiles
-    FOR SELECT USING (
-        id = auth.uid() OR
+    FOR SELECT TO authenticated
+    USING (
+        id = (SELECT auth.uid()) OR
         EXISTS (
             SELECT 1 FROM public.memberships m1
             JOIN public.memberships m2 ON m1.organization_id = m2.organization_id
-            WHERE m1.user_id = auth.uid() AND m2.user_id = profiles.id AND m1.is_active = TRUE AND m2.is_active = TRUE
+            WHERE m1.user_id = (SELECT auth.uid())
+              AND m2.user_id = profiles.id
+              AND m1.is_active = TRUE
+              AND m2.is_active = TRUE
         )
     );
 
-CREATE POLICY "Users can update own profile" ON public.profiles
-    FOR UPDATE USING (id = auth.uid());
+-- Intentionally deny direct profile UPDATE to mobile clients. Future profile
+-- edits must use a trusted server path with an explicit field allowlist.
 
 CREATE POLICY "Users can view roles in their org or global roles" ON public.roles
-    FOR SELECT USING (
+    FOR SELECT TO authenticated
+    USING (
         (organization_id IS NULL AND is_system = TRUE) OR public.user_belongs_to_org(organization_id)
     );
 
@@ -233,6 +241,7 @@ CREATE POLICY "Authenticated users can view role permissions" ON public.role_per
     );
 
 CREATE POLICY "Users can view memberships in their organization" ON public.memberships
-    FOR SELECT USING (public.user_belongs_to_org(organization_id));
+    FOR SELECT TO authenticated
+    USING (public.user_belongs_to_org(organization_id));
 
 COMMIT;
