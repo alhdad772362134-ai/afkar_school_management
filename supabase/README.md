@@ -22,3 +22,15 @@ Important:
 - Never put a Supabase `service_role` key in the Flutter application.
 - No migration should be applied to a remote project without explicit
   authorization and a verified deployment plan.
+
+
+## Client security and onboarding status
+
+- Tenant-scoped read policies are explicitly granted only to the authenticated role.
+- Direct profile updates are intentionally denied to mobile clients until a
+  trusted server operation with an explicit editable-field allowlist exists.
+- Initial organization, administrator, branch, and membership provisioning
+  must use a separately reviewed trusted onboarding flow. Never embed a
+  service-role key in Flutter or grant broad public INSERT/UPDATE policies.
+- This schema is a security foundation, not yet a live self-service registration
+  workflow.
