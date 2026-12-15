@@ -35,12 +35,6 @@ BEGIN
        OR result->>'membership_id' IS NULL OR result->>'role_id' IS NULL THEN
         RAISE EXCEPTION 'Bootstrap did not return all created identifiers.';
     END IF;
-END
-$test$;
-RESET ROLE;
-
-DO $test$
-BEGIN
     IF (SELECT count(*) FROM public.organizations) <> 1
        OR (SELECT count(*) FROM public.branches) <> 1
        OR (SELECT count(*) FROM public.memberships) <> 1 THEN
@@ -48,6 +42,7 @@ BEGIN
     END IF;
 END
 $test$;
+RESET ROLE;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','31000000-0000-0000-0000-000000000002',true);
