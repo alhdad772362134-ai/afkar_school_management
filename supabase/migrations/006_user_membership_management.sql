@@ -33,9 +33,12 @@ CREATE INDEX membership_invitations_org_created_idx
 CREATE INDEX membership_invitations_email_idx
     ON public.membership_invitations (email);
 
-CREATE UNIQUE INDEX membership_invitations_one_pending_scope
-    ON public.membership_invitations (organization_id, email, COALESCE(branch_id, '00000000-0000-0000-0000-000000000000'::UUID))
-    WHERE accepted_at IS NULL AND revoked_at IS NULL;
+CREATE UNIQUE INDEX membership_invitations_one_pending_org_scope
+    ON public.membership_invitations (organization_id, email)
+    WHERE branch_id IS NULL AND accepted_at IS NULL AND revoked_at IS NULL;
+CREATE UNIQUE INDEX membership_invitations_one_pending_branch_scope
+    ON public.membership_invitations (organization_id, email, branch_id)
+    WHERE branch_id IS NOT NULL AND accepted_at IS NULL AND revoked_at IS NULL;
 
 CREATE TABLE public.employee_records (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
