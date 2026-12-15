@@ -8,7 +8,7 @@ INSERT INTO public.roles(id,organization_id,name,description,is_system) VALUES
 ('42000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','Branch Admin Test','Branch administrator',FALSE);
 INSERT INTO public.role_permissions(role_id,permission_id)
 SELECT '42000000-0000-0000-0000-000000000001',id FROM public.permissions
-WHERE code IN ('users.manage','memberships.manage','audit.view','roles.manage');
+WHERE code IN ('users.manage','memberships.manage','audit.view','roles.manage','students.view');
 INSERT INTO public.role_permissions(role_id,permission_id)
 SELECT '42000000-0000-0000-0000-000000000002',id FROM public.permissions WHERE code='students.view';
 INSERT INTO public.role_permissions(role_id,permission_id)
