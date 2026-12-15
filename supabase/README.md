@@ -6,8 +6,10 @@ project's approved deployment workflow:
 1. `001_initial_schema.sql` creates the foundational tables and enables RLS.
    It intentionally installs no client policies, so access is denied by
    default until the next migration is applied.
-2. `002_security_and_constraints_fix.sql` installs the reviewed helper
-   functions, constraints, triggers, and scoped read policies.
+2. `002_security_and_constraints_fix.sql` installs helper functions,
+   constraints, triggers, and organization-level read policies.
+3. `003_branch_scoped_rls.sql` restricts branch, membership, and colleague
+   visibility to overlapping branch scopes.
 
 Important:
 
@@ -34,3 +36,24 @@ Important:
   service-role key in Flutter or grant broad public INSERT/UPDATE policies.
 - This schema is a security foundation, not yet a live self-service registration
   workflow.
+
+
+## Database security integration tests
+
+A disposable PostgreSQL 17 harness creates minimal auth.users and auth.uid()
+stand-ins, applies migrations 001-003, loads two organizations with both
+branch-scoped and organization-wide memberships, and checks isolation and
+profile-update denial. GitHub Actions runs the same sequence automatically.
+
+Local command sequence (against a disposable database only):
+
+```sh
+psql -v ON_ERROR_STOP=1 -f supabase/tests/bootstrap.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/001_initial_schema.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/002_security_and_constraints_fix.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/003_branch_scoped_rls.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_fixtures.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation.sql
+```
+
+The harness does not connect to or modify the hosted Supabase project.
