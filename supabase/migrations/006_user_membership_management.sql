@@ -216,7 +216,7 @@ BEGIN
         JOIN public.memberships m ON m.user_id = p.id
         WHERE lower(p.email) = v_email
           AND m.organization_id = p_organization_id
-          AND m.branch_id IS NOT DISTINCT FROM p_branch_id
+          AND (m.branch_id IS NULL OR p_branch_id IS NULL OR m.branch_id = p_branch_id)
           AND m.is_active IS TRUE
     ) THEN
         RAISE EXCEPTION 'This user already has an active membership at the selected scope.';
