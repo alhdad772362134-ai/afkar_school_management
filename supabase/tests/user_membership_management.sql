@@ -16,11 +16,15 @@ ON CONFLICT DO NOTHING;
 INSERT INTO public.roles (id,organization_id,name,is_system)
 VALUES
 ('42000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Limited Branch Role',FALSE),
-('42000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Second Admin Role',FALSE);
+('42000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Second Admin Role',FALSE),
+('42000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','Elevated Role',FALSE);
 
 INSERT INTO public.role_permissions (role_id,permission_id)
 SELECT '42000000-0000-0000-0000-000000000001',id
-FROM public.permissions WHERE code IN ('students.view','finance.transactions.approve');
+FROM public.permissions WHERE code IN ('students.view');
+INSERT INTO public.role_permissions (role_id,permission_id)
+SELECT '42000000-0000-0000-0000-000000000003',id
+FROM public.permissions WHERE code IN ('finance.transactions.approve');
 INSERT INTO public.role_permissions (role_id,permission_id)
 SELECT '42000000-0000-0000-0000-000000000002',id
 FROM public.permissions WHERE code IN ('memberships.manage','memberships.view','users.manage','users.view','hr.manage','hr.view','audit.view','roles.manage','students.view');
@@ -80,7 +84,7 @@ BEGIN
         PERFORM public.create_membership_invitation(
             '10000000-0000-0000-0000-000000000001',NULL,
             'too-powerful@example.test','Too Powerful',NULL,
-            '42000000-0000-0000-0000-000000000001',7
+            '42000000-0000-0000-0000-000000000003',7
         );
     EXCEPTION WHEN OTHERS THEN
         IF SQLERRM = 'You cannot invite a member with permissions you do not hold at this scope.' THEN
