@@ -40,9 +40,12 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/002_security_and_constraints_fix.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/003_branch_scoped_rls.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/004_initial_organization_bootstrap.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/005_organization_rbac.sql
       - name: Verify secure initial organization bootstrap
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/initial_organization_bootstrap.sql
       - name: Load tenant fixtures
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_fixtures.sql
       - name: Verify row-level security isolation
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation.sql
+      - name: Verify role and permission enforcement
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/rbac_permissions.sql
