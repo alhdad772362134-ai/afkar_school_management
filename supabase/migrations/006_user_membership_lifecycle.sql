@@ -154,8 +154,13 @@ BEGIN
  SELECT lower(btrim(u.email)),u.email_confirmed_at INTO v_email,v_confirmed_at FROM auth.users u WHERE u.id=v_user_id;
  IF v_email IS NULL OR v_confirmed_at IS NULL THEN RAISE EXCEPTION 'A confirmed email account is required.'; END IF;
  SELECT * INTO v_invitation FROM public.membership_invitations WHERE id=p_invitation_id FOR UPDATE;
- IF NOT FOUND OR v_invitation.email<>v_email OR v_invitation.accepted_at IS NOT NULL
+ IF NOT FOUND OR v_invitation.accepted_at IS NOT NULL
  OR v_invitation.revoked_at IS NOT NULL OR v_invitation.expires_at<=NOW()
+ OR NOT EXISTS (
+   SELECT 1 FROM auth.users u
+   WHERE u.id=v_user_id AND u.email_confirmed_at IS NOT NULL
+     AND lower(btrim(u.email)) IS NOT DISTINCT FROM v_invitation.email
+ )
  THEN RAISE EXCEPTION 'This invitation is invalid, expired, revoked, or already used.'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.organizations o WHERE o.id=v_invitation.organization_id AND o.is_active)
  OR (v_invitation.branch_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.branches b

@@ -112,6 +112,8 @@ RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000006',true);
 DO $test$ DECLARE rejected BOOLEAN:=FALSE; BEGIN
+ IF auth.uid() IS DISTINCT FROM '30000000-0000-0000-0000-000000000006'::UUID THEN RAISE EXCEPTION 'Wrong-email test is not running as the expected user.'; END IF;
+ IF (SELECT lower(btrim(email)) FROM auth.users WHERE id=auth.uid()) IS DISTINCT FROM 'wrong.person@example.test' THEN RAISE EXCEPTION 'Wrong-email test fixture has an unexpected auth email.'; END IF;
  BEGIN
   PERFORM public.accept_membership_invitation(current_setting('test.wrong_email_invitation')::UUID,'Wrong Person',NULL);
  EXCEPTION WHEN OTHERS THEN
