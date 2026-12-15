@@ -108,12 +108,19 @@ DO $test$ DECLARE v_inv UUID; rejected BOOLEAN:=FALSE; BEGIN
 END $test$;
 RESET ROLE;
 
+-- Verify fixture data with the privileged test connection before switching roles.
+DO $test$ BEGIN
+ IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id='30000000-0000-0000-0000-000000000006'
+   AND lower(btrim(email))='impostor@example.test' AND email_confirmed_at IS NOT NULL) THEN
+   RAISE EXCEPTION 'Wrong-email test fixture is not configured as expected.';
+ END IF;
+END $test$;
+
 -- A different authenticated email cannot accept the invitation.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000006',true);
 DO $test$ DECLARE rejected BOOLEAN:=FALSE; BEGIN
  IF auth.uid() IS DISTINCT FROM '30000000-0000-0000-0000-000000000006'::UUID THEN RAISE EXCEPTION 'Wrong-email test is not running as the expected user.'; END IF;
- IF (SELECT lower(btrim(email)) FROM auth.users WHERE id=auth.uid()) IS DISTINCT FROM 'impostor@example.test' THEN RAISE EXCEPTION 'Wrong-email test fixture has an unexpected auth email.'; END IF;
  BEGIN
   PERFORM public.accept_membership_invitation(current_setting('test.wrong_email_invitation')::UUID,'Wrong Person',NULL);
  EXCEPTION WHEN OTHERS THEN
