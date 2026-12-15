@@ -22,5 +22,7 @@ INSERT INTO public.memberships (id,user_id,organization_id,branch_id,role_id) VA
 ('50000000-0000-0000-0000-000000000004','30000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000001');
 -- Grant reads for RLS checks. Only profiles receive UPDATE so the isolation
 -- test can verify that RLS (not missing SQL privileges) blocks profile edits.
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT SELECT ON public.organizations, public.branches, public.profiles,
+    public.roles, public.permissions, public.role_permissions, public.memberships,
+    public.audit_events TO authenticated;
 GRANT UPDATE ON public.profiles TO authenticated;
