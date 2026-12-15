@@ -172,7 +172,7 @@ DO $test$ DECLARE rejected BOOLEAN:=FALSE; BEGIN
  BEGIN
   PERFORM public.accept_membership_invitation(current_setting('test.escalation_invitation')::UUID,'Escalation Person',NULL);
  EXCEPTION WHEN OTHERS THEN
-  IF SQLERRM='The invited role now contains permissions that cannot be granted at this scope.' THEN rejected:=TRUE; ELSE RAISE; END IF;
+  IF SQLERRM='The inviter no longer holds a permission required by the invited role.' THEN rejected:=TRUE; ELSE RAISE; END IF;
  END;
  IF NOT rejected THEN RAISE EXCEPTION 'Invitation acceptance allowed post-invite role escalation.'; END IF;
 END $test$;
