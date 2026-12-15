@@ -20,7 +20,7 @@ VALUES
 
 INSERT INTO public.role_permissions (role_id,permission_id)
 SELECT '42000000-0000-0000-0000-000000000001',id
-FROM public.permissions WHERE code IN ('students.view');
+FROM public.permissions WHERE code IN ('students.view','finance.transactions.approve');
 INSERT INTO public.role_permissions (role_id,permission_id)
 SELECT '42000000-0000-0000-0000-000000000002',id
 FROM public.permissions WHERE code IN ('memberships.manage','memberships.view','users.manage','users.view','hr.manage','hr.view','audit.view','roles.manage','students.view');
