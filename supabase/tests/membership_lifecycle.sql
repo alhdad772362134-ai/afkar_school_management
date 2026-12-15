@@ -16,6 +16,9 @@ INSERT INTO public.role_permissions(role_id,permission_id)
 SELECT '42000000-0000-0000-0000-000000000002',id FROM public.permissions WHERE code='students.view';
 INSERT INTO public.role_permissions(role_id,permission_id)
 SELECT '42000000-0000-0000-0000-000000000003',id FROM public.permissions WHERE code IN ('users.manage','memberships.manage');
+INSERT INTO public.role_permissions(role_id,permission_id)
+SELECT '42000000-0000-0000-0000-000000000003',id FROM public.permissions WHERE code='students.view'
+ON CONFLICT DO NOTHING;
 UPDATE public.memberships SET role_id='42000000-0000-0000-0000-000000000001' WHERE id='50000000-0000-0000-0000-000000000003';
 UPDATE public.memberships SET role_id='42000000-0000-0000-0000-000000000003' WHERE id='50000000-0000-0000-0000-000000000001';
 
@@ -143,7 +146,7 @@ RESET ROLE;
 
 -- A role changed after invitation creation must not silently escalate on acceptance.
 SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000003',true);
+SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000001',true);
 DO $test$ DECLARE v_inv UUID; BEGIN
  v_inv:=public.create_membership_invitation('escalation.person@example.test',
   '10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',
