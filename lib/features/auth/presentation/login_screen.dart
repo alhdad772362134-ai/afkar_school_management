@@ -41,10 +41,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (mounted) {
         context.go('/');
       }
-    } catch (e) {
-      setState(() {
-        _errorMessage = 'فشل تسجيل الدخول: ${e.toString()}';
-      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'تعذر تسجيل الدخول. تحقق من بيانات الدخول واتصالك ثم حاول مجدداً.';
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {

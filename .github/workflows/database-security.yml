@@ -1,0 +1,45 @@
+name: Database security integration
+on:
+  pull_request:
+    paths: ['supabase/**', '.github/workflows/database-security.yml']
+  push:
+    branches: [main]
+    paths: ['supabase/**', '.github/workflows/database-security.yml']
+jobs:
+  rls-isolation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: afkar_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d afkar_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: afkar_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Prepare isolated Auth test schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/bootstrap.sql
+      - name: Apply migrations
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/001_initial_schema.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/002_security_and_constraints_fix.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/003_branch_scoped_rls.sql
+      - name: Load tenant fixtures
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_fixtures.sql
+      - name: Verify row-level security isolation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation.sql
