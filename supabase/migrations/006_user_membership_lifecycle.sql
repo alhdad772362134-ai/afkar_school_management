@@ -25,6 +25,9 @@ CREATE TABLE public.membership_invitations (
 CREATE INDEX membership_invitations_pending_email_idx
 ON public.membership_invitations (organization_id, email, expires_at)
 WHERE accepted_at IS NULL AND revoked_at IS NULL;
+CREATE UNIQUE INDEX membership_invitations_one_pending_per_email
+ON public.membership_invitations (organization_id, email)
+WHERE accepted_at IS NULL AND revoked_at IS NULL;
 ALTER TABLE public.membership_invitations ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.membership_invitations FROM PUBLIC, anon, authenticated;
 
@@ -81,6 +84,7 @@ END;
 $function$;
 CREATE TRIGGER tr_audit_membership_change AFTER INSERT OR UPDATE OR DELETE ON public.memberships
 FOR EACH ROW EXECUTE FUNCTION public.audit_membership_change();
+REVOKE ALL ON FUNCTION public.audit_membership_change() FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.create_membership_invitation(
  p_email TEXT, p_organization_id UUID, p_branch_id UUID, p_role_id UUID, p_expires_in_hours INTEGER DEFAULT 72)
@@ -94,7 +98,7 @@ DECLARE
  v_code TEXT;
 BEGIN
  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication is required.'; END IF;
- IF v_email !~ '^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,} THEN RAISE EXCEPTION 'A valid email address is required.'; END IF;
+ IF v_email !~ '^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$' THEN RAISE EXCEPTION 'A valid email address is required.'; END IF;
  IF p_expires_in_hours IS NULL OR p_expires_in_hours NOT BETWEEN 1 AND 168 THEN RAISE EXCEPTION 'Invitation expiry must be between 1 and 168 hours.'; END IF;
  IF NOT public.user_has_permission('users.manage',p_organization_id,p_branch_id)
  OR NOT public.user_has_permission('memberships.manage',p_organization_id,p_branch_id)
@@ -108,8 +112,11 @@ BEGIN
    IF NOT public.user_has_permission(v_code,p_organization_id,p_branch_id)
    THEN RAISE EXCEPTION 'The selected role contains permissions you do not hold at this scope.'; END IF;
  END LOOP;
+ UPDATE public.membership_invitations SET revoked_at=NOW()
+ WHERE organization_id=p_organization_id AND email=v_email
+   AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at<=NOW();
  IF EXISTS(SELECT 1 FROM public.membership_invitations i WHERE i.organization_id=p_organization_id AND i.email=v_email
- AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at>NOW())
+ AND i.accepted_at IS NULL AND i.revoked_at IS NULL)
  THEN RAISE EXCEPTION 'A pending invitation already exists for this email in the organization.'; END IF;
  INSERT INTO public.membership_invitations(organization_id,branch_id,email,role_id,invited_by,expires_at)
  VALUES(p_organization_id,p_branch_id,v_email,p_role_id,auth.uid(),NOW()+make_interval(hours=>p_expires_in_hours))
