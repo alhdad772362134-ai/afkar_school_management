@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:afkar_school_management/core/database/app_database.dart';
 import 'package:afkar_school_management/core/sync/sync_queue_repository.dart';
