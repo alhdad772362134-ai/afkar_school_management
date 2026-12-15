@@ -332,6 +332,31 @@ BEGIN
         RAISE EXCEPTION 'The inviter no longer has permission to manage this membership scope.';
     END IF;
 
+    -- Re-check the complete role permission set at acceptance time. Role
+    -- permissions or inviter memberships may have changed since the invite
+    -- was created; an old invitation must never become a privilege-escalation
+    -- path.
+    IF EXISTS (
+        SELECT 1
+        FROM public.role_permissions invited_rp
+        JOIN public.permissions invited_p ON invited_p.id = invited_rp.permission_id
+        WHERE invited_rp.role_id = v_invitation.role_id
+          AND NOT EXISTS (
+              SELECT 1
+              FROM public.memberships inviter_m
+              JOIN public.role_permissions inviter_rp ON inviter_rp.role_id = inviter_m.role_id
+              JOIN public.permissions inviter_p ON inviter_p.id = inviter_rp.permission_id
+              WHERE inviter_m.user_id = v_invitation.invited_by
+                AND inviter_m.organization_id = v_invitation.organization_id
+                AND inviter_m.is_active IS TRUE
+                AND (inviter_m.branch_id IS NULL
+                     OR inviter_m.branch_id = v_invitation.branch_id)
+                AND inviter_p.code = invited_p.code
+          )
+    ) THEN
+        RAISE EXCEPTION 'The inviter no longer holds every permission in the invited role.';
+    END IF;
+
     IF EXISTS (
         SELECT 1 FROM public.memberships
         WHERE user_id = v_user_id
