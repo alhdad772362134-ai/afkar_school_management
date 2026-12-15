@@ -35,7 +35,7 @@ CREATE INDEX membership_invitations_email_idx
 
 CREATE UNIQUE INDEX membership_invitations_one_pending_scope
     ON public.membership_invitations (organization_id, email, COALESCE(branch_id, '00000000-0000-0000-0000-000000000000'::UUID))
-    WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > NOW();
+    WHERE accepted_at IS NULL AND revoked_at IS NULL;
 
 CREATE TABLE public.employee_records (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -163,6 +163,21 @@ BEGIN
     IF p_expires_in_days NOT BETWEEN 1 AND 14 THEN
         RAISE EXCEPTION 'Invitation expiry must be between 1 and 14 days.';
     END IF;
+    -- Serialize invitations for the same organization/email/scope and retire
+    -- expired pending rows before inserting a replacement.
+    PERFORM pg_advisory_xact_lock(hashtextextended(
+        p_organization_id::TEXT || ':' || v_email || ':' || COALESCE(p_branch_id::TEXT, 'organization'),
+        0
+    ));
+    UPDATE public.membership_invitations
+       SET revoked_at = NOW()
+     WHERE organization_id = p_organization_id
+       AND email = v_email
+       AND branch_id IS NOT DISTINCT FROM p_branch_id
+       AND accepted_at IS NULL
+       AND revoked_at IS NULL
+       AND expires_at <= NOW();
+
     IF NOT public.user_has_permission('memberships.manage', p_organization_id, p_branch_id) THEN
         RAISE EXCEPTION 'Insufficient permission to invite members at this scope.';
     END IF;
@@ -297,12 +312,16 @@ BEGIN
     SELECT EXISTS (
         SELECT 1
         FROM public.memberships m
+        JOIN public.role_permissions rp ON rp.role_id = m.role_id
+        JOIN public.permissions p ON p.id = rp.permission_id
         WHERE m.user_id = v_invitation.invited_by
           AND m.organization_id = v_invitation.organization_id
-          AND m.branch_id IS NOT DISTINCT FROM v_invitation.branch_id
           AND m.is_active IS TRUE
-          AND public.user_has_permission(
-              'memberships.manage', v_invitation.organization_id, v_invitation.branch_id
+          AND (m.branch_id IS NULL OR m.branch_id = v_invitation.branch_id)
+          AND p.code = 'memberships.manage'
+          AND (
+              m.branch_id IS NULL
+              OR v_invitation.branch_id IS NOT NULL
           )
     ) INTO v_inviter_authorized;
 
@@ -379,6 +398,25 @@ BEGIN
         'memberships.manage', v_membership.organization_id, v_membership.branch_id
     ) THEN
         RAISE EXCEPTION 'Insufficient permission to manage this membership.';
+    END IF;
+
+    IF v_membership.is_active IS TRUE AND p_is_active IS FALSE
+       AND v_membership.branch_id IS NULL
+       AND EXISTS (SELECT 1 FROM public.memberships
+                   WHERE organization_id = v_membership.organization_id
+                   AND branch_id IS NULL
+                   AND id <> p_membership_id
+                   AND is_active IS TRUE
+                   AND role_id IN (
+                       SELECT rp.role_id FROM public.role_permissions rp
+                       JOIN public.permissions p ON p.id=rp.permission_id
+                       WHERE p.code='roles.manage'
+                   )) THEN
+        -- Lock the tenant row so two concurrent administrators cannot each
+        -- deactivate the other and leave the organization without an admin.
+        PERFORM 1 FROM public.organizations
+         WHERE id = v_membership.organization_id
+         FOR UPDATE;
     END IF;
 
     IF v_membership.is_active IS TRUE AND p_is_active IS FALSE
