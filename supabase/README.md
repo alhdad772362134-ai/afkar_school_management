@@ -16,18 +16,18 @@ project's approved deployment workflow:
 5. `005_organization_rbac.sql` seeds the initial permission catalog and adds
    scoped permission checks and guarded role/membership management RPCs.
 
-6. \`006_user_membership_management.sql\` adds scoped invitations, membership
+6. `006_user_membership_management.sql` adds scoped invitations, membership
    lifecycle operations, HR employee records, and append-only audit events.
 
 ## User, membership and employee administration
 
 Migration 006 adds three organization-scoped resources:
 
-- \`membership_invitations\`: pending invitations tied to an organization,
+- `membership_invitations`: pending invitations tied to an organization,
   optional branch, normalized email, and an organization role.
-- \`employee_records\`: employment metadata separated from the general user
-  profile and visible only to users with \`hr.view\`.
-- \`audit_logs\`: append-only records for invitations, profile changes,
+- `employee_records`: employment metadata separated from the general user
+  profile and visible only to users with `hr.view`.
+- `audit_logs`: append-only records for invitations, profile changes,
   membership state changes, and employee-record changes.
 
 All writes go through permission-checked RPCs. The Flutter client never writes
@@ -35,35 +35,35 @@ directly to memberships, invitations, employee records, or audit logs.
 
 ### Invitation delivery
 
-The \`invite-member\` Supabase Edge Function:
+The `invite-member` Supabase Edge Function:
 1. Verifies the caller's bearer token.
 2. Creates the invitation using the caller-scoped RPC, which checks
-   \`memberships.manage\`, branch scope, role ownership, and permission limits.
-3. Uses the server-only \`SUPABASE_SERVICE_ROLE_KEY\` to send the Auth invite.
+   `memberships.manage`, branch scope, role ownership, and permission limits.
+3. Uses the server-only `SUPABASE_SERVICE_ROLE_KEY` to send the Auth invite.
 4. Cancels the pending invitation if email delivery fails.
 
 Configure the Edge Function secrets in the Supabase project:
-\`SUPABASE_URL\`, \`SUPABASE_ANON_KEY\`, and \`SUPABASE_SERVICE_ROLE_KEY\`.
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
 Never place the service-role key in Flutter, build arguments, or Git secrets
 visible to application clients.
 
 After the invited person confirms their email and signs in, the authenticated
-client calls \`accept_membership_invitation(p_invitation_id)\`. The database
+client calls `accept_membership_invitation(p_invitation_id)`. The database
 matches the confirmed Auth email to the invitation, rechecks the inviter's
 current membership-management authority, creates/updates the profile, creates
 the membership, and consumes the invitation atomically.
 
 ### Membership and employee controls
 
-- \`set_membership_active\` activates or suspends another user's membership,
+- `set_membership_active` activates or suspends another user's membership,
   prevents self-suspension, and prevents deactivation of the final
   organization-wide administrator.
-- \`update_member_profile\` changes only the display name and phone through a
-  scoped \`users.manage\` check. Email changes remain an Auth-managed flow.
-- \`upsert_employee_record\` creates or updates employment metadata through
-  organization-wide \`hr.manage\`.
-- \`cancel_membership_invitation\` revokes a pending invitation through
-  \`memberships.manage\`.
+- `update_member_profile` changes only the display name and phone through a
+  scoped `users.manage` check. Email changes remain an Auth-managed flow.
+- `upsert_employee_record` creates or updates employment metadata through
+  organization-wide `hr.manage`.
+- `cancel_membership_invitation` revokes a pending invitation through
+  `memberships.manage`.
 - Audit records are written by database procedures. Client insert/update/delete
   access is not granted.
 
