@@ -147,6 +147,7 @@ AS $function$
 DECLARE
  v_user_id UUID:=auth.uid(); v_email TEXT; v_confirmed_at TIMESTAMPTZ;
  v_invitation public.membership_invitations%ROWTYPE; v_membership_id UUID;
+ v_role_org UUID; v_role_system BOOLEAN; v_code TEXT;
 BEGIN
  IF v_user_id IS NULL THEN RAISE EXCEPTION 'Authentication is required to accept an invitation.'; END IF;
  IF p_full_name IS NULL OR length(btrim(p_full_name)) NOT BETWEEN 2 AND 255 THEN RAISE EXCEPTION 'A valid full name is required.'; END IF;
@@ -160,6 +161,15 @@ BEGIN
  OR (v_invitation.branch_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.branches b
  WHERE b.id=v_invitation.branch_id AND b.organization_id=v_invitation.organization_id AND b.is_active))
  THEN RAISE EXCEPTION 'The invited organization or branch is inactive.'; END IF;
+ SELECT organization_id,is_system INTO STRICT v_role_org,v_role_system FROM public.roles WHERE id=v_invitation.role_id FOR SHARE;
+ IF v_role_org IS DISTINCT FROM v_invitation.organization_id OR v_role_system IS TRUE THEN
+   RAISE EXCEPTION 'The invited role is no longer assignable in this organization.';
+ END IF;
+ FOR v_code IN SELECT p.code FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=v_invitation.role_id LOOP
+   IF NOT public.user_has_permission(v_code,v_invitation.organization_id,v_invitation.branch_id) THEN
+     RAISE EXCEPTION 'The invited role now contains permissions that cannot be granted at this scope.';
+   END IF;
+ END LOOP;
  INSERT INTO public.profiles(id,full_name,email,phone)
  VALUES(v_user_id,btrim(p_full_name),v_email,NULLIF(btrim(COALESCE(p_phone,'')),''))
  ON CONFLICT(id) DO UPDATE SET full_name=EXCLUDED.full_name,email=EXCLUDED.email,

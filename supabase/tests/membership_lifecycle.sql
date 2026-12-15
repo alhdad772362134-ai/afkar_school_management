@@ -1,7 +1,10 @@
 \set ON_ERROR_STOP on
 BEGIN;
 INSERT INTO auth.users(id,email,email_confirmed_at) VALUES
-('30000000-0000-0000-0000-000000000005','new.member@example.test',NOW());
+('30000000-0000-0000-0000-000000000005','new.member@example.test',NOW()),
+('30000000-0000-0000-0000-000000000006','wrong.person@example.test',NOW()),
+('30000000-0000-0000-0000-000000000007','revoked.person@example.test',NOW()),
+('30000000-0000-0000-0000-000000000008','escalation.person@example.test',NOW());
 INSERT INTO public.roles(id,organization_id,name,description,is_system) VALUES
 ('42000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Membership Admin Test','Test administrator',FALSE),
 ('42000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','New Member Test','Test member',FALSE),
@@ -83,4 +86,84 @@ DO $test$ DECLARE rejected BOOLEAN:=FALSE; BEGIN
  IF NOT rejected THEN RAISE EXCEPTION 'A user changed own membership status.'; END IF;
 END $test$;
 RESET ROLE;
+-- A pending invitation cannot be duplicated for the same organization/email.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000003',true);
+DO $test$ DECLARE v_inv UUID; rejected BOOLEAN:=FALSE; BEGIN
+ v_inv:=public.create_membership_invitation('wrong.person@example.test',
+  '10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',
+  '42000000-0000-0000-0000-000000000002',24);
+ PERFORM set_config('test.wrong_email_invitation',v_inv::TEXT,true);
+ BEGIN
+  PERFORM public.create_membership_invitation('WRONG.PERSON@example.test',
+   '10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',
+   '42000000-0000-0000-0000-000000000002',24);
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM='A pending invitation already exists for this email in the organization.' THEN rejected:=TRUE; ELSE RAISE; END IF;
+ END;
+ IF NOT rejected THEN RAISE EXCEPTION 'Duplicate pending invitation was accepted.'; END IF;
+END $test$;
+RESET ROLE;
+
+-- A different authenticated email cannot accept the invitation.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000006',true);
+DO $test$ DECLARE rejected BOOLEAN:=FALSE; BEGIN
+ BEGIN
+  PERFORM public.accept_membership_invitation(current_setting('test.wrong_email_invitation')::UUID,'Wrong Person',NULL);
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM='This invitation is invalid, expired, revoked, or already used.' THEN rejected:=TRUE; ELSE RAISE; END IF;
+ END;
+ IF NOT rejected THEN RAISE EXCEPTION 'Invitation was accepted by a different email.'; END IF;
+END $test$;
+RESET ROLE;
+
+-- Revocation is effective and cannot subsequently be accepted.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000003',true);
+DO $test$ DECLARE v_inv UUID; BEGIN
+ v_inv:=public.create_membership_invitation('revoked.person@example.test',
+  '10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',
+  '42000000-0000-0000-0000-000000000002',24);
+ PERFORM set_config('test.revoked_invitation',v_inv::TEXT,true);
+ PERFORM public.revoke_membership_invitation(v_inv);
+END $test$;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000007',true);
+DO $test$ DECLARE rejected BOOLEAN:=FALSE; BEGIN
+ BEGIN
+  PERFORM public.accept_membership_invitation(current_setting('test.revoked_invitation')::UUID,'Revoked Person',NULL);
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM='This invitation is invalid, expired, revoked, or already used.' THEN rejected:=TRUE; ELSE RAISE; END IF;
+ END;
+ IF NOT rejected THEN RAISE EXCEPTION 'Revoked invitation was accepted.'; END IF;
+END $test$;
+RESET ROLE;
+
+-- A role changed after invitation creation must not silently escalate on acceptance.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000003',true);
+DO $test$ DECLARE v_inv UUID; BEGIN
+ v_inv:=public.create_membership_invitation('escalation.person@example.test',
+  '10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',
+  '42000000-0000-0000-0000-000000000002',24);
+ PERFORM set_config('test.escalation_invitation',v_inv::TEXT,true);
+END $test$;
+RESET ROLE;
+INSERT INTO public.role_permissions(role_id,permission_id)
+SELECT '42000000-0000-0000-0000-000000000002',id FROM public.permissions WHERE code='roles.manage'
+ON CONFLICT DO NOTHING;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000008',true);
+DO $test$ DECLARE rejected BOOLEAN:=FALSE; BEGIN
+ BEGIN
+  PERFORM public.accept_membership_invitation(current_setting('test.escalation_invitation')::UUID,'Escalation Person',NULL);
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM='The invited role now contains permissions that cannot be granted at this scope.' THEN rejected:=TRUE; ELSE RAISE; END IF;
+ END;
+ IF NOT rejected THEN RAISE EXCEPTION 'Invitation acceptance allowed post-invite role escalation.'; END IF;
+END $test$;
+RESET ROLE;
+
 ROLLBACK;
