@@ -13,13 +13,15 @@ project's approved deployment workflow:
 4. `004_initial_organization_bootstrap.sql` adds a one-time, operator-allowlisted
    function to create the first organization, branch, profile, role, and
    organization-wide membership.
+5. `005_organization_rbac.sql` seeds the initial permission catalog and adds
+   scoped permission checks and guarded role/membership management RPCs.
 
 Important:
 
 - The application sync queue is device-local in Drift/SQLite. It is not a
   Supabase table and must never receive permissive client RLS policies.
-- Apply migrations 001-004 in one controlled deployment window; do not expose
-  client traffic while the schema is only partially installed.
+- Apply migrations 001-005 in one controlled deployment window when preparing
+  a new database; do not expose client traffic while the schema is partially installed.
 - Migration 002 uses PostgreSQL's `UNIQUE NULLS NOT DISTINCT` syntax and
   requires PostgreSQL 15 or newer.
 - Review the target project's PostgreSQL version and take a backup before
@@ -35,9 +37,10 @@ Important:
   trusted server operation with an explicit editable-field allowlist exists.
 - The initial administrator is provisioned only through the controlled,
   one-time allowlist workflow below. This is not public self-service signup.
-- The bootstrap creates an organization-scoped initial role, but does not
-  seed fine-grained permissions. Role/permission catalog setup remains a
-  separate step before opening normal administration workflows.
+- The bootstrap role receives the initial permission catalog when created by
+  the updated bootstrap RPC in migration 005.
+- Other roles receive only the permissions explicitly granted through the
+  guarded RBAC functions.
 
 ## Provisioning the first administrator
 
@@ -45,7 +48,7 @@ Migration 004 creates `public.initial_admin_allowlist` without client read or
 write access. A trusted project operator must add a short-lived authorization
 for the exact email address of an invited, confirmed Supabase Auth user.
 
-After reviewing and applying migrations 001-004 in the approved deployment
+After reviewing and applying migrations 001-005 in the approved deployment
 window:
 
 1. Invite/create the intended initial administrator in Supabase Auth and
@@ -75,16 +78,54 @@ authorization remains unused.
 
 Never create allowlist entries from Flutter, never expose the service-role key
 to the client, and never treat an unconfirmed invite as an administrator
-credential. The initial role is not yet a fully permissioned application
-administrator until the RBAC catalog and role assignments are completed.
+credential.
+
+## Role-based access control (RBAC)
+
+Migration 005 introduces a permission catalog with stable machine-readable
+codes grouped by module. Display names are Arabic; application logic must use
+the stable `code`, never compare translated labels.
+
+The authorization rule is evaluated against both organization and branch:
+
+- A membership with `branch_id IS NULL` has organization-wide scope.
+- A branch membership can exercise its role permissions only in that branch.
+- A branch-scoped membership cannot receive organization-wide role-management
+  privileges merely because a permission is present in its role.
+- The initial administrator role is populated with the initial catalog.
+- New organization roles can be created only by a caller with
+  `roles.manage` organization-wide.
+- Role permission assignment is limited to permissions the caller already
+  holds organization-wide; this prevents privilege escalation.
+- Membership role changes use `set_membership_role`, require
+  `memberships.manage` at the target scope, and cannot assign a role containing
+  permissions the caller does not hold at that scope.
+- Direct client writes to `roles`, `role_permissions`, `permissions`, and
+  `memberships` are revoked. Use the guarded RPCs instead.
+
+RPCs:
+
+- `user_has_permission(code, organization_id, branch_id)` checks effective
+  permission within the requested scope. A NULL target branch means the
+  caller must have organization-wide membership.
+- `create_organization_role(organization_id, name, description, permission_codes)`
+  creates a role with a bounded permission set.
+- `replace_organization_role_permissions(role_id, permission_codes)`
+  atomically replaces a role's permission set.
+- `set_membership_role(membership_id, role_id)` changes another member's role
+  within the caller's managed scope.
+
+The permission catalog is an initial foundation; module-specific resource
+policies and application UI gating must call the same permission contract.
+A visible/hidden button is not a security boundary. PostgreSQL RLS and trusted
+RPC checks remain authoritative.
 
 ## Database integration tests
 
-A disposable PostgreSQL 17 harness applies migrations 001-004 and tests the
-one-time bootstrap path, expired/unconfirmed/non-allowlisted rejection,
-second-institution rejection, authorization consumption, and the existing
-tenant/branch RLS isolation. GitHub Actions runs these tests on relevant
-pull requests and pushes.
+A disposable PostgreSQL 17 harness applies migrations 001-005 and tests
+one-time onboarding, tenant/branch isolation, permission scope, guarded role
+creation, membership role assignment, and prevention of privilege escalation.
+GitHub Actions runs these tests on relevant pull requests and pushes.
 
 Local commands (run only against a disposable local database):
 
@@ -94,9 +135,11 @@ psql -v ON_ERROR_STOP=1 -f supabase/migrations/001_initial_schema.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/002_security_and_constraints_fix.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/003_branch_scoped_rls.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/004_initial_organization_bootstrap.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/005_organization_rbac.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/initial_organization_bootstrap.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_fixtures.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/rbac_permissions.sql
 ```
 
 The test harness does not connect to or modify the hosted Supabase project.

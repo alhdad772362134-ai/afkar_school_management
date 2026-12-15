@@ -35,6 +35,16 @@ BEGIN
        OR result->>'membership_id' IS NULL OR result->>'role_id' IS NULL THEN
         RAISE EXCEPTION 'Bootstrap did not return all created identifiers.';
     END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.role_permissions rp
+        JOIN public.permissions p ON p.id=rp.permission_id
+        WHERE rp.role_id=(result->>'role_id')::UUID
+          AND p.code='roles.manage'
+    ) THEN
+        RAISE EXCEPTION 'Initial administrator role was not seeded with RBAC permissions.';
+    END IF;
 END
 $test$;
 RESET ROLE;
