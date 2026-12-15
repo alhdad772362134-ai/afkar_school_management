@@ -10,50 +10,93 @@ project's approved deployment workflow:
    constraints, triggers, and organization-level read policies.
 3. `003_branch_scoped_rls.sql` restricts branch, membership, and colleague
    visibility to overlapping branch scopes.
+4. `004_initial_organization_bootstrap.sql` adds a one-time, operator-allowlisted
+   function to create the first organization, branch, profile, role, and
+   organization-wide membership.
 
 Important:
 
 - The application sync queue is device-local in Drift/SQLite. It is not a
   Supabase table and must never receive permissive client RLS policies.
-- Do not expose the database to client traffic between applying the two
-  migrations. Apply both in the same controlled deployment window.
-- Migration 002 uses PostgreSQL's `UNIQUE NULLS NOT DISTINCT` constraint
-  syntax and therefore requires PostgreSQL 15 or newer.
+- Apply migrations 001-004 in one controlled deployment window; do not expose
+  client traffic while the schema is only partially installed.
+- Migration 002 uses PostgreSQL's `UNIQUE NULLS NOT DISTINCT` syntax and
+  requires PostgreSQL 15 or newer.
 - Review the target project's PostgreSQL version and take a backup before
   applying migrations. These files are not executed automatically by Flutter.
 - Never put a Supabase `service_role` key in the Flutter application.
 - No migration should be applied to a remote project without explicit
   authorization and a verified deployment plan.
 
+## Client security and onboarding
 
-## Client security and onboarding status
-
-- Tenant-scoped read policies are explicitly granted only to the authenticated role.
+- Tenant-scoped read policies are granted only to authenticated users.
 - Direct profile updates are intentionally denied to mobile clients until a
   trusted server operation with an explicit editable-field allowlist exists.
-- Initial organization, administrator, branch, and membership provisioning
-  must use a separately reviewed trusted onboarding flow. Never embed a
-  service-role key in Flutter or grant broad public INSERT/UPDATE policies.
-- This schema is a security foundation, not yet a live self-service registration
-  workflow.
+- The initial administrator is provisioned only through the controlled,
+  one-time allowlist workflow below. This is not public self-service signup.
+- The bootstrap creates an organization-scoped initial role, but does not
+  seed fine-grained permissions. Role/permission catalog setup remains a
+  separate step before opening normal administration workflows.
 
+## Provisioning the first administrator
 
-## Database security integration tests
+Migration 004 creates `public.initial_admin_allowlist` without client read or
+write access. A trusted project operator must add a short-lived authorization
+for the exact email address of an invited, confirmed Supabase Auth user.
 
-A disposable PostgreSQL 17 harness creates minimal auth.users and auth.uid()
-stand-ins, applies migrations 001-003, loads two organizations with both
-branch-scoped and organization-wide memberships, and checks isolation and
-profile-update denial. GitHub Actions runs the same sequence automatically.
+After reviewing and applying migrations 001-004 in the approved deployment
+window:
 
-Local command sequence (against a disposable database only):
+1. Invite/create the intended initial administrator in Supabase Auth and
+   require email confirmation. Do not use unrestricted public sign-up for
+   this bootstrap process.
+2. As a trusted project operator in the Supabase SQL Editor, insert a
+   short-lived authorization (replace the example email and operator label):
+
+   ```sql
+   INSERT INTO public.initial_admin_allowlist (email, authorized_by, expires_at)
+   VALUES (lower('admin@example.com'), 'project-owner', NOW() + INTERVAL '24 hours');
+   ```
+
+3. The invited administrator signs in normally. The authenticated client calls
+   `bootstrap_initial_organization` with the organization name/code, first
+   branch name/code, administrator display name, and optional phone.
+   The client does not send a user ID; the function derives identity from
+   `auth.uid()`.
+4. Verify the returned organization, branch, role, and membership identifiers.
+   The allowlist authorization is consumed in the same transaction.
+
+The RPC checks that the caller is authenticated, the Auth email is confirmed,
+the normalized email is allowlisted and not expired or previously consumed,
+and no organization exists yet. A table lock serializes competing first-run
+attempts. If any insert fails, the whole transaction rolls back and the
+authorization remains unused.
+
+Never create allowlist entries from Flutter, never expose the service-role key
+to the client, and never treat an unconfirmed invite as an administrator
+credential. The initial role is not yet a fully permissioned application
+administrator until the RBAC catalog and role assignments are completed.
+
+## Database integration tests
+
+A disposable PostgreSQL 17 harness applies migrations 001-004 and tests the
+one-time bootstrap path, expired/unconfirmed/non-allowlisted rejection,
+second-institution rejection, authorization consumption, and the existing
+tenant/branch RLS isolation. GitHub Actions runs these tests on relevant
+pull requests and pushes.
+
+Local commands (run only against a disposable local database):
 
 ```sh
 psql -v ON_ERROR_STOP=1 -f supabase/tests/bootstrap.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/001_initial_schema.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/002_security_and_constraints_fix.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/003_branch_scoped_rls.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/004_initial_organization_bootstrap.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/initial_organization_bootstrap.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_fixtures.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation.sql
 ```
 
-The harness does not connect to or modify the hosted Supabase project.
+The test harness does not connect to or modify the hosted Supabase project.
