@@ -166,8 +166,19 @@ BEGIN
    RAISE EXCEPTION 'The invited role is no longer assignable in this organization.';
  END IF;
  FOR v_code IN SELECT p.code FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=v_invitation.role_id LOOP
-   IF NOT public.user_has_permission(v_code,v_invitation.organization_id,v_invitation.branch_id) THEN
-     RAISE EXCEPTION 'The invited role now contains permissions that cannot be granted at this scope.';
+   IF NOT EXISTS (
+     SELECT 1
+     FROM public.memberships inviter_membership
+     JOIN public.role_permissions inviter_rp ON inviter_rp.role_id=inviter_membership.role_id
+     JOIN public.permissions inviter_permission ON inviter_permission.id=inviter_rp.permission_id
+     WHERE inviter_membership.user_id=v_invitation.invited_by
+       AND inviter_membership.organization_id=v_invitation.organization_id
+       AND inviter_membership.is_active IS TRUE
+       AND (inviter_membership.branch_id IS NULL
+         OR (v_invitation.branch_id IS NOT NULL AND inviter_membership.branch_id=v_invitation.branch_id))
+       AND inviter_permission.code=v_code
+   ) THEN
+     RAISE EXCEPTION 'The inviter no longer holds a permission required by the invited role.';
    END IF;
  END LOOP;
  INSERT INTO public.profiles(id,full_name,email,phone)
