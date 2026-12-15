@@ -23,7 +23,7 @@ SELECT '42000000-0000-0000-0000-000000000001',id
 FROM public.permissions WHERE code IN ('students.view');
 INSERT INTO public.role_permissions (role_id,permission_id)
 SELECT '42000000-0000-0000-0000-000000000002',id
-FROM public.permissions WHERE code IN ('memberships.manage','memberships.view','users.manage','users.view','hr.manage','hr.view','audit.view','roles.manage');
+FROM public.permissions WHERE code IN ('memberships.manage','memberships.view','users.manage','users.view','hr.manage','hr.view','audit.view','roles.manage','students.view');
 
 UPDATE public.memberships SET role_id='40000000-0000-0000-0000-000000000001'
 WHERE id='50000000-0000-0000-0000-000000000001';
