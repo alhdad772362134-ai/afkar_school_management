@@ -143,3 +143,31 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/rbac_permissions.sql
 ```
 
 The test harness does not connect to or modify the hosted Supabase project.
+
+## User, invitation, and membership lifecycle
+
+Migration 006 adds controlled invitation and membership RPCs. Invitation creation
+requires both `users.manage` and `memberships.manage` at the target scope and
+checks that the selected role grants no permission the inviter lacks. A confirmed
+Supabase Auth account accepts an invitation only when its normalized email
+matches the invitation; profile creation, membership creation, and invitation
+consumption occur in one transaction.
+
+Deploy `supabase/functions/invite-member/index.ts` as the `invite-member`
+Edge Function with JWT verification enabled. Configure server-side secrets:
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and
+`APP_INVITE_REDIRECT_URL`. The service-role secret is used only by the Edge
+Function and must never be placed in Flutter or Git. Configure the Auth email
+template and redirect allow-list in Supabase. The application deep-link and
+invitation acceptance screen are a later Flutter presentation task.
+
+Existing Auth users who already have a profile can be linked through
+`create_organization_membership`. Membership status changes use
+`set_membership_status`; users cannot change their own status and the last
+active organization-wide administrator cannot be suspended. Membership
+insert/update/delete operations are recorded in `audit_events`; audit reads
+require `audit.view` at the event scope. Invitation and audit tables have no
+direct client write access.
+
+The Edge Function source is not deployed by GitHub Actions. No hosted Supabase
+migration or Edge Function deployment is performed by these commits.
