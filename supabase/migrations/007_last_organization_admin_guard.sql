@@ -55,6 +55,9 @@ DECLARE
     v_role_is_system BOOLEAN;
     v_removes_active_admin BOOLEAN := FALSE;
 BEGIN
+    IF pg_catalog.current_setting('transaction_isolation') <> 'read committed' THEN
+        RAISE EXCEPTION 'Last-admin protection requires READ COMMITTED transaction isolation.';
+    END IF;
     -- Read the tenant key without taking a row lock. Every protected RPC takes
     -- the organization lock before any FOR UPDATE/FOR SHARE row lock.
     SELECT m.organization_id
@@ -156,6 +159,9 @@ DECLARE
     v_codes TEXT[] := COALESCE(p_permission_codes, ARRAY[]::TEXT[]);
     v_removes_active_admin BOOLEAN := FALSE;
 BEGIN
+    IF pg_catalog.current_setting('transaction_isolation') <> 'read committed' THEN
+        RAISE EXCEPTION 'Last-admin protection requires READ COMMITTED transaction isolation.';
+    END IF;
     -- Resolve the organization first, then serialize every permission change
     -- with membership role/status changes in that same organization.
     SELECT r.organization_id
@@ -256,6 +262,9 @@ DECLARE
     v_role_id UUID;
     v_deactivates_active_admin BOOLEAN := FALSE;
 BEGIN
+    IF pg_catalog.current_setting('transaction_isolation') <> 'read committed' THEN
+        RAISE EXCEPTION 'Last-admin protection requires READ COMMITTED transaction isolation.';
+    END IF;
     IF p_is_active IS NULL THEN
         RAISE EXCEPTION 'A membership status is required.';
     END IF;
