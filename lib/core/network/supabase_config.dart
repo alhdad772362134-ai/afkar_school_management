@@ -3,15 +3,21 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class SupabaseConfig {
   static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const String supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
   static bool _isInitialized = false;
   static Object? _initializationError;
+
   static bool get isInitialized => _isInitialized;
   static Object? get initializationError => _initializationError;
 
   static bool get hasValidConfiguration {
     final uri = Uri.tryParse(supabaseUrl);
-    return uri != null && uri.scheme == 'https' &&
-        uri.host.endsWith('.supabase.co') && supabaseAnonKey.isNotEmpty &&
+    final isSecureRemote = uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+    final isLocalDevelopment = uri != null &&
+        uri.scheme == 'http' &&
+        (uri.host == 'localhost' || uri.host == '127.0.0.1');
+    return (isSecureRemote || isLocalDevelopment) &&
+        supabaseAnonKey.isNotEmpty &&
         !supabaseAnonKey.startsWith('placeholder');
   }
 
@@ -26,7 +32,9 @@ class SupabaseConfig {
       await Supabase.initialize(
         url: supabaseUrl,
         publishableKey: supabaseAnonKey,
-        authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.pkce),
+        authOptions: const FlutterAuthClientOptions(
+          authFlowType: AuthFlowType.pkce,
+        ),
       );
       _isInitialized = true;
       _initializationError = null;
