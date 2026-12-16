@@ -4,13 +4,11 @@ BEGIN;
 INSERT INTO auth.users(id,email,email_confirmed_at) VALUES
 ('30000000-0000-0000-0000-000000000009','last-admin-actor@example.test',NOW()),
 ('30000000-0000-0000-0000-000000000010','last-admin-target@example.test',NOW()),
-('30000000-0000-0000-0000-000000000011','second-admin-target@example.test',NOW()),
-('30000000-0000-0000-0000-000000000012','third-admin-target@example.test',NOW());
+('30000000-0000-0000-0000-000000000011','second-admin-target@example.test',NOW());
 INSERT INTO public.profiles(id,full_name,email) VALUES
 ('30000000-0000-0000-0000-000000000009','Guard Actor','last-admin-actor@example.test'),
 ('30000000-0000-0000-0000-000000000010','Last Admin','last-admin-target@example.test'),
-('30000000-0000-0000-0000-000000000011','Second Admin','second-admin-target@example.test'),
-('30000000-0000-0000-0000-000000000012','Third Admin','third-admin-target@example.test');
+('30000000-0000-0000-0000-000000000011','Second Admin','second-admin-target@example.test');
 
 -- Organization A: actor has memberships.manage only; target is the only admin.
 INSERT INTO public.organizations(id,name,code)
@@ -199,13 +197,18 @@ BEGIN
 END
 $test$;
 
--- With a second independent organization admin, demoting one is permitted.
+-- The actor is promoted to an organization-wide admin. Together with
+-- one independent admin, this creates exactly two admins for the following
+-- demotion and suspension checks.
 RESET ROLE;
+INSERT INTO public.role_permissions(role_id,permission_id)
+SELECT '43000000-0000-0000-0000-000000000001',id FROM public.permissions
+WHERE code IN ('roles.manage','students.view')
+ON CONFLICT DO NOTHING;
 INSERT INTO public.memberships(id,user_id,organization_id,branch_id,role_id,is_active)
 VALUES ('53000000-0000-0000-0000-000000000003','30000000-0000-0000-0000-000000000011',
-  '10000000-0000-0000-0000-000000000003',NULL,'43000000-0000-0000-0000-000000000002',TRUE),
-       ('53000000-0000-0000-0000-000000000004','30000000-0000-0000-0000-000000000012',
   '10000000-0000-0000-0000-000000000003',NULL,'43000000-0000-0000-0000-000000000002',TRUE);
+
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000009',TRUE);
 SELECT public.set_membership_role(
@@ -227,12 +230,8 @@ BEGIN
 END
 $test$;
 
--- A caller that holds all target permissions may suspend one admin while
--- another independent organization-wide admin remains active.
-INSERT INTO public.role_permissions(role_id,permission_id)
-SELECT '43000000-0000-0000-0000-000000000001',id FROM public.permissions
-WHERE code IN ('roles.manage','students.view')
-ON CONFLICT DO NOTHING;
+-- A caller that holds all target permissions may suspend one of exactly
+-- two active organization-wide admins while the actor remains active.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000009',TRUE);
 SELECT public.set_membership_status('53000000-0000-0000-0000-000000000003',FALSE);
