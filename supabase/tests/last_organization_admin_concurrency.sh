@@ -58,9 +58,11 @@ SQL
 run_demotion() {
   local membership_id="$1"
   psql -v ON_ERROR_STOP=1 -X -qAt -c "
-    SET ROLE authenticated;
-    SELECT set_config('request.jwt.claim.sub', '$ACTOR', false);
+    BEGIN;
+    SET LOCAL ROLE authenticated;
+    SELECT set_config('request.jwt.claim.sub', '$ACTOR', true);
     SELECT public.set_membership_role('$membership_id', '$ROLE_MEMBER');
+    COMMIT;
   "
 }
 
