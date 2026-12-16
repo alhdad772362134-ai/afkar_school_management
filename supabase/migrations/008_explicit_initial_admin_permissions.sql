@@ -103,7 +103,7 @@ BEGIN
         v_organization_id,
         'مدير المؤسسة - التهيئة الأولية',
         'الدور الأولي لمنشئ المؤسسة مع مجموعة الصلاحيات الصريحة المعتمدة في migration 008.',
-        FALSE
+        TRUE
     )
     RETURNING id INTO v_role_id;
 
@@ -185,6 +185,15 @@ WHERE rp.role_id = r.id
   AND rp.permission_id = p.id
   AND r.organization_id IS NOT NULL
   AND r.name = 'مدير المؤسسة - التهيئة الأولية'
+  AND EXISTS (
+      SELECT 1
+      FROM public.memberships AS bootstrap_membership
+      JOIN public.initial_admin_allowlist AS authorization
+        ON authorization.consumed_by = bootstrap_membership.user_id
+       AND authorization.consumed_at IS NOT NULL
+      WHERE bootstrap_membership.role_id = r.id
+        AND bootstrap_membership.organization_id = r.organization_id
+  )
   AND p.code <> ALL (ARRAY[
         'organization.view','organization.manage','branches.view','branches.manage',
         'users.view','users.manage','memberships.view','memberships.manage',
@@ -216,7 +225,33 @@ SELECT r.id, p.id
     ]::TEXT[])
  WHERE r.organization_id IS NOT NULL
    AND r.name = 'مدير المؤسسة - التهيئة الأولية'
+   AND EXISTS (
+       SELECT 1
+       FROM public.memberships AS bootstrap_membership
+       JOIN public.initial_admin_allowlist AS authorization
+         ON authorization.consumed_by = bootstrap_membership.user_id
+        AND authorization.consumed_at IS NOT NULL
+       WHERE bootstrap_membership.role_id = r.id
+         AND bootstrap_membership.organization_id = r.organization_id
+   )
 ON CONFLICT DO NOTHING;
+
+-- Existing bootstrap roles are protected system roles. The allowlist
+-- consumption record is the provenance check; role names alone are not
+-- trusted because organization users can create similarly named roles.
+UPDATE public.roles AS r
+   SET is_system = TRUE
+ WHERE r.organization_id IS NOT NULL
+   AND r.name = 'مدير المؤسسة - التهيئة الأولية'
+   AND EXISTS (
+       SELECT 1
+       FROM public.memberships AS bootstrap_membership
+       JOIN public.initial_admin_allowlist AS authorization
+         ON authorization.consumed_by = bootstrap_membership.user_id
+        AND authorization.consumed_at IS NOT NULL
+       WHERE bootstrap_membership.role_id = r.id
+         AND bootstrap_membership.organization_id = r.organization_id
+   );
 
 COMMENT ON FUNCTION public.bootstrap_initial_organization(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT)
 IS 'One-time allowlisted bootstrap. Grants only the explicit permission snapshot in migration 008; future catalog additions are not inherited automatically.';
