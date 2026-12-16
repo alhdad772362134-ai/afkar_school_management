@@ -12,11 +12,19 @@ class SupabaseConfig {
 
   static bool get hasValidConfiguration {
     final uri = Uri.tryParse(supabaseUrl);
-    final isSecureRemote = uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
-    final isLocalDevelopment = uri != null &&
+    final isSecureRemote = uri != null &&
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty;
+    final localHost = uri != null &&
         uri.scheme == 'http' &&
-        (uri.host == 'localhost' || uri.host == '127.0.0.1');
-    return (isSecureRemote || isLocalDevelopment) &&
+        (uri.host == 'localhost' ||
+            uri.host == '127.0.0.1' ||
+            uri.host == '10.0.2.2' ||
+            uri.host.startsWith('192.168.') ||
+            uri.host.startsWith('10.') ||
+            uri.host.startsWith('172.'));
+
+    return (isSecureRemote || localHost) &&
         supabaseAnonKey.isNotEmpty &&
         !supabaseAnonKey.startsWith('placeholder');
   }
@@ -28,10 +36,11 @@ class SupabaseConfig {
       );
       throw _initializationError!;
     }
+
     try {
       await Supabase.initialize(
         url: supabaseUrl,
-        publishableKey: supabaseAnonKey,
+        anonKey: supabaseAnonKey,
         authOptions: const FlutterAuthClientOptions(
           authFlowType: AuthFlowType.pkce,
         ),
