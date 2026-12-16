@@ -39,7 +39,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         password: _passwordController.text,
       );
       if (mounted) {
-        context.go('/');
+        context.go('/context');
       }
     } catch (_) {
       if (mounted) {
