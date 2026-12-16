@@ -77,8 +77,7 @@ class _OrganizationContextScreenState
             final branches = selectedMembership.branches;
             final selectedBranchId = branches.any((b) => b.id == _branchId)
                 ? _branchId
-                : (selectedMembership.branchId ??
-                    (branches.length == 1 ? branches.first.id : null));
+                : selectedMembership.branchId;
 
             return Center(
               child: ConstrainedBox(
