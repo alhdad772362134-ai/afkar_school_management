@@ -231,14 +231,14 @@ WHERE code IN ('roles.manage','students.view')
 ON CONFLICT DO NOTHING;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000009',TRUE);
-SELECT public.set_membership_status('53000000-0000-0000-0000-000000000002',FALSE);
+SELECT public.set_membership_status('53000000-0000-0000-0000-000000000003',FALSE);
 RESET ROLE;
 
 DO $test$
 DECLARE v_count INTEGER;
 BEGIN
     IF (SELECT is_active FROM public.memberships
-        WHERE id='53000000-0000-0000-0000-000000000002') IS TRUE
+        WHERE id='53000000-0000-0000-0000-000000000003') IS TRUE
     THEN RAISE EXCEPTION 'Authorized admin status change did not persist.'; END IF;
     SELECT count(DISTINCT m.id) INTO v_count
     FROM public.memberships m
