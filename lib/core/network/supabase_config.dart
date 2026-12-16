@@ -1,42 +1,45 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseConfig {
-  static const String supabaseUrl = String.fromEnvironment(
-    'SUPABASE_URL',
-    defaultValue: 'https://placeholder.supabase.co',
-  );
-  
-  static const String supabaseAnonKey = String.fromEnvironment(
-    'SUPABASE_ANON_KEY',
-    defaultValue: 'placeholder-anon-key',
-  );
-
+  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const String supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
   static bool _isInitialized = false;
   static Object? _initializationError;
-
   static bool get isInitialized => _isInitialized;
   static Object? get initializationError => _initializationError;
 
+  static bool get hasValidConfiguration {
+    final uri = Uri.tryParse(supabaseUrl);
+    return uri != null && uri.scheme == 'https' &&
+        uri.host.endsWith('.supabase.co') && supabaseAnonKey.isNotEmpty &&
+        !supabaseAnonKey.startsWith('placeholder');
+  }
+
   static Future<void> initialize() async {
+    if (!hasValidConfiguration) {
+      _initializationError = StateError(
+        'مرر SUPABASE_URL و SUPABASE_ANON_KEY عبر --dart-define لتشغيل الاتصال.',
+      );
+      throw _initializationError!;
+    }
     try {
       await Supabase.initialize(
         url: supabaseUrl,
         publishableKey: supabaseAnonKey,
-        authOptions: const FlutterAuthClientOptions(
-          authFlowType: AuthFlowType.pkce,
-        ),
+        authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.pkce),
       );
       _isInitialized = true;
-    } catch (e) {
+      _initializationError = null;
+    } catch (error) {
       _isInitialized = false;
-      _initializationError = e;
+      _initializationError = error;
       rethrow;
     }
   }
 
   static SupabaseClient get client {
     if (!_isInitialized) {
-      throw StateError('Supabase is not initialized or initialization failed: $_initializationError');
+      throw StateError('Supabase is not initialized: $_initializationError');
     }
     return Supabase.instance.client;
   }
