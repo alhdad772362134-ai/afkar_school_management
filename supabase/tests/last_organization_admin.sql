@@ -4,11 +4,13 @@ BEGIN;
 INSERT INTO auth.users(id,email,email_confirmed_at) VALUES
 ('30000000-0000-0000-0000-000000000009','last-admin-actor@example.test',NOW()),
 ('30000000-0000-0000-0000-000000000010','last-admin-target@example.test',NOW()),
-('30000000-0000-0000-0000-000000000011','second-admin-target@example.test',NOW());
+('30000000-0000-0000-0000-000000000011','second-admin-target@example.test',NOW()),
+('30000000-0000-0000-0000-000000000012','third-admin-target@example.test',NOW());
 INSERT INTO public.profiles(id,full_name,email) VALUES
 ('30000000-0000-0000-0000-000000000009','Guard Actor','last-admin-actor@example.test'),
 ('30000000-0000-0000-0000-000000000010','Last Admin','last-admin-target@example.test'),
-('30000000-0000-0000-0000-000000000011','Second Admin','second-admin-target@example.test');
+('30000000-0000-0000-0000-000000000011','Second Admin','second-admin-target@example.test'),
+('30000000-0000-0000-0000-000000000012','Third Admin','third-admin-target@example.test');
 
 -- Organization A: actor has memberships.manage only; target is the only admin.
 INSERT INTO public.organizations(id,name,code)
@@ -201,6 +203,8 @@ $test$;
 RESET ROLE;
 INSERT INTO public.memberships(id,user_id,organization_id,branch_id,role_id,is_active)
 VALUES ('53000000-0000-0000-0000-000000000003','30000000-0000-0000-0000-000000000011',
+  '10000000-0000-0000-0000-000000000003',NULL,'43000000-0000-0000-0000-000000000002',TRUE),
+       ('53000000-0000-0000-0000-000000000004','30000000-0000-0000-0000-000000000012',
   '10000000-0000-0000-0000-000000000003',NULL,'43000000-0000-0000-0000-000000000002',TRUE);
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000009',TRUE);
