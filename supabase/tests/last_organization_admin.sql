@@ -166,6 +166,23 @@ BEGIN
 END
 $test$;
 
+-- A branch administrator is not protected as the last organization admin;
+-- an organization-wide operator with the target's permissions can suspend it.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000009',TRUE);
+SELECT public.set_membership_status(
+  '55000000-0000-0000-0000-000000000002',
+  FALSE
+);
+RESET ROLE;
+DO $test$
+BEGIN
+    IF (SELECT is_active FROM public.memberships
+        WHERE id='55000000-0000-0000-0000-000000000002') IS TRUE
+    THEN RAISE EXCEPTION 'Branch-scoped membership could not be suspended.'; END IF;
+END
+$test$;
+
 -- The branch-only membership does not count as an organization admin.
 DO $test$
 DECLARE v_count INTEGER;
