@@ -1,8 +1,10 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../data/organization_context_repository.dart';
+import '../../../core/network/supabase_config.dart';
 
 final organizationContextRepositoryProvider =
     Provider<OrganizationContextRepository>(
@@ -60,11 +62,11 @@ class _OrganizationContextScreenState
           ),
           data: (data) {
             if (data.memberships.isEmpty) {
-              return _MessagePanel(
-                title: 'لا توجد عضوية نشطة لهذا الحساب',
-                message: 'تم تسجيل الدخول بنجاح، لكن الحساب غير مرتبط بمؤسسة نشطة. اطلب من مسؤول المؤسسة إضافتك.',
-                actionLabel: 'تسجيل الخروج',
-                onAction: () async {
+              return _InitialOrganizationSetup(
+                fullName: data.fullName,
+                email: data.email,
+                onCompleted: () => ref.invalidate(organizationContextProvider),
+                onSignOut: () async {
                   await ref.read(organizationContextRepositoryProvider).signOut();
                   if (context.mounted) context.go('/login');
                 },
@@ -204,6 +206,122 @@ class _MessagePanel extends StatelessWidget {
             FilledButton(onPressed: onAction, child: Text(actionLabel)),
           ],
         ),
+      ),
+    ),
+  );
+}
+
+
+class _InitialOrganizationSetup extends ConsumerStatefulWidget {
+  const _InitialOrganizationSetup({
+    required this.fullName,
+    required this.email,
+    required this.onCompleted,
+    required this.onSignOut,
+  });
+  final String fullName;
+  final String email;
+  final VoidCallback onCompleted;
+  final VoidCallback onSignOut;
+
+  @override
+  ConsumerState<_InitialOrganizationSetup> createState() =>
+      _InitialOrganizationSetupState();
+}
+
+class _InitialOrganizationSetupState
+    extends ConsumerState<_InitialOrganizationSetup> {
+  final _formKey = GlobalKey<FormState>();
+  final _organizationName = TextEditingController();
+  final _organizationCode = TextEditingController(text: 'AFKAR');
+  final _branchName = TextEditingController();
+  final _branchCode = TextEditingController(text: 'MAIN');
+  bool _submitting = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _organizationName.dispose();
+    _organizationCode.dispose();
+    _branchName.dispose();
+    _branchCode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _createOrganization() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() { _submitting = true; _error = null; });
+    try {
+      await SupabaseConfig.client.rpc('bootstrap_initial_organization', params: {
+        'p_organization_name': _organizationName.text.trim(),
+        'p_organization_code': _organizationCode.text.trim(),
+        'p_branch_name': _branchName.text.trim(),
+        'p_branch_code': _branchCode.text.trim(),
+        'p_full_name': widget.fullName,
+        'p_phone': null,
+      });
+      widget.onCompleted();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  String? _required(String? value) =>
+      value == null || value.trim().length < 2 ? 'أدخل حرفين على الأقل' : null;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: ListView(
+        padding: const EdgeInsets.all(24),
+        shrinkWrap: true,
+        children: [
+          Text('تهيئة المؤسسة الأولى',
+              style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          Text('الحساب: ${widget.email}'),
+          const SizedBox(height: 8),
+          const Text('لا توجد عضوية بعد. إذا كان بريدك مدرجاً في قائمة السماح المحلية، يمكنك إنشاء المؤسسة والفرع الأولين.'),
+          const SizedBox(height: 20),
+          Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                TextFormField(controller: _organizationName,
+                  decoration: const InputDecoration(labelText: 'اسم المؤسسة'),
+                  validator: _required),
+                const SizedBox(height: 12),
+                TextFormField(controller: _organizationCode,
+                  decoration: const InputDecoration(labelText: 'رمز المؤسسة'),
+                  validator: _required),
+                const SizedBox(height: 12),
+                TextFormField(controller: _branchName,
+                  decoration: const InputDecoration(labelText: 'اسم الفرع الأول'),
+                  validator: _required),
+                const SizedBox(height: 12),
+                TextFormField(controller: _branchCode,
+                  decoration: const InputDecoration(labelText: 'رمز الفرع'),
+                  validator: _required),
+              ],
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            SelectableText(_error!, style: const TextStyle(color: Colors.red)),
+          ],
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _submitting ? null : _createOrganization,
+            child: _submitting
+                ? const CircularProgressIndicator()
+                : const Text('إنشاء المؤسسة والفرع'),
+          ),
+          TextButton(onPressed: widget.onSignOut,
+            child: const Text('تسجيل الخروج')),
+        ],
       ),
     ),
   );
