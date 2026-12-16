@@ -88,14 +88,17 @@ BEGIN
     IF (SELECT role_id FROM public.memberships WHERE id='53000000-0000-0000-0000-000000000002') IS DISTINCT FROM v_before_role
     THEN RAISE EXCEPTION 'Rejected role change was not atomic.'; END IF;
 
+    -- The status RPC also requires the caller to hold every target permission.
+    -- A non-admin memberships.manage operator therefore cannot suspend an
+    -- administrator; the target remains active and the authorization is intact.
     v_rejected := FALSE;
     BEGIN
         PERFORM public.set_membership_status('53000000-0000-0000-0000-000000000002',FALSE);
     EXCEPTION WHEN OTHERS THEN
-        IF SQLERRM = 'The last active organization administrator must be retained.'
+        IF SQLERRM = 'You cannot change the status of a member with permissions you do not hold at this scope.'
         THEN v_rejected := TRUE; ELSE RAISE; END IF;
     END;
-    IF NOT v_rejected THEN RAISE EXCEPTION 'Deactivating the last organization admin was accepted.'; END IF;
+    IF NOT v_rejected THEN RAISE EXCEPTION 'Non-admin operator suspended a more privileged administrator.'; END IF;
     IF NOT (SELECT is_active FROM public.memberships WHERE id='53000000-0000-0000-0000-000000000002')
     THEN RAISE EXCEPTION 'Rejected status change was not atomic.'; END IF;
     IF (SELECT count(*) FROM public.audit_events
@@ -200,6 +203,33 @@ BEGIN
     WHERE m.organization_id='10000000-0000-0000-0000-000000000003'
       AND m.branch_id IS NULL AND m.is_active AND p.code='roles.manage';
     IF v_count <> 1 THEN RAISE EXCEPTION 'Demotion with replacement admin did not preserve exactly one admin.'; END IF;
+END
+$test$;
+
+-- A caller that holds all target permissions may suspend one admin while
+-- another independent organization-wide admin remains active.
+INSERT INTO public.role_permissions(role_id,permission_id)
+SELECT '43000000-0000-0000-0000-000000000001',id FROM public.permissions
+WHERE code IN ('roles.manage','students.view')
+ON CONFLICT DO NOTHING;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000009',TRUE);
+SELECT public.set_membership_status('53000000-0000-0000-0000-000000000002',FALSE);
+RESET ROLE;
+
+DO $test$
+DECLARE v_count INTEGER;
+BEGIN
+    IF (SELECT is_active FROM public.memberships
+        WHERE id='53000000-0000-0000-0000-000000000002') IS TRUE
+    THEN RAISE EXCEPTION 'Authorized admin status change did not persist.'; END IF;
+    SELECT count(DISTINCT m.id) INTO v_count
+    FROM public.memberships m
+    JOIN public.role_permissions rp ON rp.role_id=m.role_id
+    JOIN public.permissions p ON p.id=rp.permission_id
+    WHERE m.organization_id='10000000-0000-0000-0000-000000000003'
+      AND m.branch_id IS NULL AND m.is_active AND p.code='roles.manage';
+    IF v_count <> 1 THEN RAISE EXCEPTION 'Suspending one of two admins removed the final admin.'; END IF;
 END
 $test$;
 
