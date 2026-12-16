@@ -18,7 +18,7 @@ INSERT INTO public.roles(id,organization_id,name,is_system) VALUES
 ('43000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000003','Guard Admin Role',FALSE),
 ('43000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003','Guard Ordinary Role',FALSE);
 INSERT INTO public.role_permissions(role_id,permission_id)
-SELECT '43000000-0000-0000-0000-000000000001',id FROM public.permissions WHERE code='memberships.manage';
+SELECT '43000000-0000-0000-0000-000000000001',id FROM public.permissions WHERE code IN ('memberships.manage','audit.view');
 INSERT INTO public.role_permissions(role_id,permission_id)
 SELECT '43000000-0000-0000-0000-000000000002',id FROM public.permissions
 WHERE code IN ('roles.manage','memberships.manage','students.view');
