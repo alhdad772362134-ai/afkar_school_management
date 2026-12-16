@@ -224,7 +224,7 @@ BEGIN
     JOIN public.permissions p ON p.id=rp.permission_id
     WHERE m.organization_id='10000000-0000-0000-0000-000000000003'
       AND m.branch_id IS NULL AND m.is_active AND p.code='roles.manage';
-    IF v_count <> 1 THEN RAISE EXCEPTION 'Demotion with replacement admin did not preserve exactly one admin.'; END IF;
+    IF v_count <> 2 THEN RAISE EXCEPTION 'Demotion with replacement admins should leave two active admins, got %.',v_count; END IF;
 END
 $test$;
 
