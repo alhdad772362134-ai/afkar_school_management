@@ -53,6 +53,7 @@ DECLARE
     v_member_user_id UUID;
     v_role_organization_id UUID;
     v_role_is_system BOOLEAN;
+    v_removes_active_admin BOOLEAN := FALSE;
 BEGIN
     -- Read the tenant key without taking a row lock. Every protected RPC takes
     -- the organization lock before any FOR UPDATE/FOR SHARE row lock.
@@ -109,12 +110,35 @@ BEGIN
         RAISE EXCEPTION 'You cannot assign a role containing permissions you do not hold at this scope.';
     END IF;
 
+    -- Only run the invariant assertion when this exact change removes an
+    -- effective organization-wide administrator. Unrelated member/branch
+    -- changes must remain possible even if legacy data is already unhealthy.
+    SELECT
+        v_branch_id IS NULL
+        AND EXISTS (
+            SELECT 1 FROM public.memberships AS m
+            JOIN public.role_permissions AS rp ON rp.role_id = m.role_id
+            JOIN public.permissions AS p ON p.id = rp.permission_id
+            WHERE m.id = p_membership_id
+              AND m.is_active IS TRUE
+              AND p.code = 'roles.manage'
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM public.role_permissions AS rp
+            JOIN public.permissions AS p ON p.id = rp.permission_id
+            WHERE rp.role_id = p_role_id
+              AND p.code = 'roles.manage'
+        )
+      INTO v_removes_active_admin;
+
     UPDATE public.memberships
        SET role_id = p_role_id,
            updated_at = NOW()
      WHERE id = p_membership_id;
 
-    PERFORM public.assert_organization_has_active_admin(v_organization_id);
+    IF v_removes_active_admin THEN
+        PERFORM public.assert_organization_has_active_admin(v_organization_id);
+    END IF;
 END;
 $function$;
 
@@ -130,6 +154,7 @@ AS $function$
 DECLARE
     v_organization_id UUID;
     v_codes TEXT[] := COALESCE(p_permission_codes, ARRAY[]::TEXT[]);
+    v_removes_active_admin BOOLEAN := FALSE;
 BEGIN
     -- Resolve the organization first, then serialize every permission change
     -- with membership role/status changes in that same organization.
@@ -178,6 +203,24 @@ BEGIN
         RAISE EXCEPTION 'You cannot grant permissions that you do not hold organization-wide.';
     END IF;
 
+    -- A permission replacement is relevant to the invariant only when this
+    -- role currently backs at least one active organization-wide admin and the
+    -- replacement removes roles.manage. This also handles shared roles.
+    SELECT
+        NOT ('roles.manage' = ANY(v_codes))
+        AND EXISTS (
+            SELECT 1
+            FROM public.memberships AS m
+            JOIN public.role_permissions AS rp ON rp.role_id = m.role_id
+            JOIN public.permissions AS p ON p.id = rp.permission_id
+            WHERE m.organization_id = v_organization_id
+              AND m.branch_id IS NULL
+              AND m.is_active IS TRUE
+              AND m.role_id = p_role_id
+              AND p.code = 'roles.manage'
+        )
+      INTO v_removes_active_admin;
+
     DELETE FROM public.role_permissions
      WHERE role_id = p_role_id;
 
@@ -189,9 +232,11 @@ BEGIN
         FROM unnest(v_codes) AS requested(code)
     ) AS requested ON requested.code = p.code;
 
-    -- This catches removal of roles.manage from a role shared by every
-    -- organization administrator, including the caller's own effective role.
-    PERFORM public.assert_organization_has_active_admin(v_organization_id);
+    IF v_removes_active_admin THEN
+        -- This catches removal of roles.manage from a role shared by every
+        -- organization administrator, including the caller's own effective role.
+        PERFORM public.assert_organization_has_active_admin(v_organization_id);
+    END IF;
 END;
 $function$;
 
@@ -209,6 +254,7 @@ DECLARE
     v_branch_id UUID;
     v_target_user_id UUID;
     v_role_id UUID;
+    v_deactivates_active_admin BOOLEAN := FALSE;
 BEGIN
     IF p_is_active IS NULL THEN
         RAISE EXCEPTION 'A membership status is required.';
@@ -252,12 +298,30 @@ BEGIN
         RAISE EXCEPTION 'You cannot change the status of a member with permissions you do not hold at this scope.';
     END IF;
 
+    SELECT
+        p_is_active IS FALSE
+        AND v_branch_id IS NULL
+        AND EXISTS (
+            SELECT 1
+            FROM public.role_permissions AS rp
+            JOIN public.permissions AS p ON p.id = rp.permission_id
+            WHERE rp.role_id = v_role_id
+              AND p.code = 'roles.manage'
+        )
+        AND EXISTS (
+            SELECT 1 FROM public.memberships AS m
+            WHERE m.id = p_membership_id AND m.is_active IS TRUE
+        )
+      INTO v_deactivates_active_admin;
+
     UPDATE public.memberships
        SET is_active = p_is_active,
            updated_at = NOW()
      WHERE id = p_membership_id;
 
-    PERFORM public.assert_organization_has_active_admin(v_organization_id);
+    IF v_deactivates_active_admin THEN
+        PERFORM public.assert_organization_has_active_admin(v_organization_id);
+    END IF;
 END;
 $function$;
 
