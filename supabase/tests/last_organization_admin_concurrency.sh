@@ -23,6 +23,9 @@ MEMBER_B='56000000-0000-0000-0000-000000000009'
 
 cleanup() {
   psql -v ON_ERROR_STOP=1 <<SQL
+-- Delete memberships while their organization still exists: the
+-- membership audit trigger writes an audit_events row with an organization FK.
+DELETE FROM public.memberships WHERE organization_id = '$ORG';
 DELETE FROM public.organizations WHERE id = '$ORG';
 DELETE FROM public.profiles WHERE id IN ('$ACTOR','$ADMIN_A','$ADMIN_B');
 DELETE FROM auth.users WHERE id IN ('$ACTOR','$ADMIN_A','$ADMIN_B');
