@@ -52,7 +52,7 @@ BEGIN
      FOR UPDATE;
 
     IF NOT FOUND
-       OR v_authorization.consumed_at IS NOT NULL
+       OR v_allowlist_entry.consumed_at IS NOT NULL
        OR v_authorization.expires_at <= NOW() THEN
         RAISE EXCEPTION 'This account is not authorized to initialize the institution.';
     END IF;
@@ -188,9 +188,9 @@ WHERE rp.role_id = r.id
   AND EXISTS (
       SELECT 1
       FROM public.memberships AS bootstrap_membership
-      JOIN public.initial_admin_allowlist AS authorization
-        ON authorization.consumed_by = bootstrap_membership.user_id
-       AND authorization.consumed_at IS NOT NULL
+      JOIN public.initial_admin_allowlist AS allowlist_entry
+        ON allowlist_entry.consumed_by = bootstrap_membership.user_id
+       AND allowlist_entry.consumed_at IS NOT NULL
       WHERE bootstrap_membership.role_id = r.id
         AND bootstrap_membership.organization_id = r.organization_id
   )
@@ -228,9 +228,9 @@ SELECT r.id, p.id
    AND EXISTS (
        SELECT 1
        FROM public.memberships AS bootstrap_membership
-       JOIN public.initial_admin_allowlist AS authorization
-         ON authorization.consumed_by = bootstrap_membership.user_id
-        AND authorization.consumed_at IS NOT NULL
+       JOIN public.initial_admin_allowlist AS allowlist_entry
+         ON allowlist_entry.consumed_by = bootstrap_membership.user_id
+        AND allowlist_entry.consumed_at IS NOT NULL
        WHERE bootstrap_membership.role_id = r.id
          AND bootstrap_membership.organization_id = r.organization_id
    )
@@ -246,9 +246,9 @@ UPDATE public.roles AS r
    AND EXISTS (
        SELECT 1
        FROM public.memberships AS bootstrap_membership
-       JOIN public.initial_admin_allowlist AS authorization
-         ON authorization.consumed_by = bootstrap_membership.user_id
-        AND authorization.consumed_at IS NOT NULL
+       JOIN public.initial_admin_allowlist AS allowlist_entry
+         ON allowlist_entry.consumed_by = bootstrap_membership.user_id
+        AND allowlist_entry.consumed_at IS NOT NULL
        WHERE bootstrap_membership.role_id = r.id
          AND bootstrap_membership.organization_id = r.organization_id
    );
