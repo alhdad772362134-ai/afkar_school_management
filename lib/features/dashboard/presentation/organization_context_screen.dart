@@ -8,12 +8,11 @@ import '../../../core/network/supabase_config.dart';
 
 final organizationContextRepositoryProvider =
     Provider<OrganizationContextRepository>(
-  (ref) => OrganizationContextRepository(),
-);
-final organizationContextProvider =
-    FutureProvider<OrganizationContextData>(
-  (ref) => ref.watch(organizationContextRepositoryProvider)
-      .loadCurrentUserContext(),
+      (ref) => OrganizationContextRepository(),
+    );
+final organizationContextProvider = FutureProvider<OrganizationContextData>(
+  (ref) =>
+      ref.watch(organizationContextRepositoryProvider).loadCurrentUserContext(),
 );
 
 class ActiveSchoolContext {
@@ -21,8 +20,10 @@ class ActiveSchoolContext {
   final MembershipContext membership;
   final OrganizationBranch branch;
 }
-final activeSchoolContextProvider =
-    StateProvider<ActiveSchoolContext?>((ref) => null);
+
+final activeSchoolContextProvider = StateProvider<ActiveSchoolContext?>(
+  (ref) => null,
+);
 
 class OrganizationContextScreen extends ConsumerStatefulWidget {
   const OrganizationContextScreen({super.key});
@@ -67,7 +68,9 @@ class _OrganizationContextScreenState
                 email: data.email,
                 onCompleted: () => ref.invalidate(organizationContextProvider),
                 onSignOut: () async {
-                  await ref.read(organizationContextRepositoryProvider).signOut();
+                  await ref
+                      .read(organizationContextRepositoryProvider)
+                      .signOut();
                   if (context.mounted) context.go('/login');
                 },
               );
@@ -88,8 +91,10 @@ class _OrganizationContextScreenState
                   padding: const EdgeInsets.all(24),
                   shrinkWrap: true,
                   children: [
-                    Text('مرحباً ${data.fullName}',
-                        style: Theme.of(context).textTheme.headlineSmall),
+                    Text(
+                      'مرحباً ${data.fullName}',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
                     const SizedBox(height: 8),
                     Text(data.email),
                     const SizedBox(height: 24),
@@ -100,12 +105,17 @@ class _OrganizationContextScreenState
                         labelText: 'العضوية / المؤسسة',
                         border: OutlineInputBorder(),
                       ),
-                      items: data.memberships.map((membership) =>
-                        DropdownMenuItem(
-                          value: membership.membershipId,
-                          child: Text('${membership.organizationName} — ${membership.roleName}',
-                              overflow: TextOverflow.ellipsis),
-                        )).toList(),
+                      items: data.memberships
+                          .map(
+                            (membership) => DropdownMenuItem(
+                              value: membership.membershipId,
+                              child: Text(
+                                '${membership.organizationName} — ${membership.roleName}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
                       onChanged: (value) => setState(() {
                         _membershipId = value;
                         _branchId = null;
@@ -118,19 +128,27 @@ class _OrganizationContextScreenState
                       decoration: const InputDecoration(
                         labelText: 'الفرع',
                         border: OutlineInputBorder(),
-                        helperText: 'يجب اختيار الفرع صراحة قبل دخول لوحة التحكم.',
+                        helperText:
+                            'يجب اختيار الفرع صراحة قبل دخول لوحة التحكم.',
                       ),
-                      items: branches.map((branch) => DropdownMenuItem(
-                        value: branch.id,
-                        child: Text('${branch.name} (${branch.code})'),
-                      )).toList(),
+                      items: branches
+                          .map(
+                            (branch) => DropdownMenuItem(
+                              value: branch.id,
+                              child: Text('${branch.name} (${branch.code})'),
+                            ),
+                          )
+                          .toList(),
                       onChanged: branches.isEmpty
-                          ? null : (value) => setState(() => _branchId = value),
+                          ? null
+                          : (value) => setState(() => _branchId = value),
                     ),
                     if (branches.isEmpty) ...[
                       const SizedBox(height: 12),
-                      const Text('لا يوجد فرع نشط متاح ضمن هذه العضوية. لا يمكن فتح لوحة التحكم بهذا النطاق.',
-                          style: TextStyle(color: Colors.red)),
+                      const Text(
+                        'لا يوجد فرع نشط متاح ضمن هذه العضوية. لا يمكن فتح لوحة التحكم بهذا النطاق.',
+                        style: TextStyle(color: Colors.red),
+                      ),
                     ],
                     const SizedBox(height: 20),
                     Card(
@@ -139,30 +157,49 @@ class _OrganizationContextScreenState
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('الصلاحيات الفعلية للدور',
-                                style: Theme.of(context).textTheme.titleMedium),
+                            Text(
+                              'الصلاحيات الفعلية للدور',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                             const SizedBox(height: 8),
-                            Text('عدد الصلاحيات: ${selectedMembership.permissions.length}'),
+                            Text(
+                              'عدد الصلاحيات: ${selectedMembership.permissions.length}',
+                            ),
                             const SizedBox(height: 8),
-                            ...selectedMembership.permissions.take(8).map((permission) =>
-                              Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 3),
-                                child: Text('• ${permission['name']}'),
-                              )),
+                            ...selectedMembership.permissions
+                                .take(8)
+                                .map(
+                                  (permission) => Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 3,
+                                    ),
+                                    child: Text('• ${permission['name']}'),
+                                  ),
+                                ),
                             if (selectedMembership.permissions.length > 8)
-                              Text('و ${selectedMembership.permissions.length - 8} صلاحيات أخرى'),
+                              Text(
+                                'و ${selectedMembership.permissions.length - 8} صلاحيات أخرى',
+                              ),
                           ],
                         ),
                       ),
                     ),
                     const SizedBox(height: 20),
                     FilledButton.icon(
-                      onPressed: selectedBranchId == null ? null : () {
-                        final branch = branches.firstWhere((item) => item.id == selectedBranchId);
-                        ref.read(activeSchoolContextProvider.notifier).state =
-                            ActiveSchoolContext(membership: selectedMembership, branch: branch);
-                        context.go('/');
-                      },
+                      onPressed: selectedBranchId == null
+                          ? null
+                          : () {
+                              final branch = branches.firstWhere(
+                                (item) => item.id == selectedBranchId,
+                              );
+                              ref
+                                  .read(activeSchoolContextProvider.notifier)
+                                  .state = ActiveSchoolContext(
+                                membership: selectedMembership,
+                                branch: branch,
+                              );
+                              context.go('/');
+                            },
                       icon: const Icon(Icons.dashboard),
                       label: const Text('فتح لوحة التحكم'),
                     ),
@@ -179,8 +216,10 @@ class _OrganizationContextScreenState
 
 class _MessagePanel extends StatelessWidget {
   const _MessagePanel({
-    required this.title, required this.message,
-    required this.actionLabel, required this.onAction,
+    required this.title,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
   });
   final String title;
   final String message;
@@ -198,8 +237,11 @@ class _MessagePanel extends StatelessWidget {
           children: [
             const Icon(Icons.info_outline, size: 48),
             const SizedBox(height: 16),
-            Text(title, style: Theme.of(context).textTheme.titleLarge,
-                textAlign: TextAlign.center),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 8),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 20),
@@ -210,7 +252,6 @@ class _MessagePanel extends StatelessWidget {
     ),
   );
 }
-
 
 class _InitialOrganizationSetup extends ConsumerStatefulWidget {
   const _InitialOrganizationSetup({
@@ -250,16 +291,22 @@ class _InitialOrganizationSetupState
 
   Future<void> _createOrganization() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() { _submitting = true; _error = null; });
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
     try {
-      await SupabaseConfig.client.rpc('bootstrap_initial_organization', params: {
-        'p_organization_name': _organizationName.text.trim(),
-        'p_organization_code': _organizationCode.text.trim(),
-        'p_branch_name': _branchName.text.trim(),
-        'p_branch_code': _branchCode.text.trim(),
-        'p_full_name': widget.fullName,
-        'p_phone': null,
-      });
+      await SupabaseConfig.client.rpc(
+        'bootstrap_initial_organization',
+        params: {
+          'p_organization_name': _organizationName.text.trim(),
+          'p_organization_code': _organizationCode.text.trim(),
+          'p_branch_name': _branchName.text.trim(),
+          'p_branch_code': _branchCode.text.trim(),
+          'p_full_name': widget.fullName,
+          'p_phone': null,
+        },
+      );
       widget.onCompleted();
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -279,32 +326,46 @@ class _InitialOrganizationSetupState
         padding: const EdgeInsets.all(24),
         shrinkWrap: true,
         children: [
-          Text('تهيئة المؤسسة الأولى',
-              style: Theme.of(context).textTheme.headlineSmall),
+          Text(
+            'تهيئة المؤسسة الأولى',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
           const SizedBox(height: 8),
           Text('الحساب: ${widget.email}'),
           const SizedBox(height: 8),
-          const Text('لا توجد عضوية بعد. إذا كان بريدك مدرجاً في قائمة السماح المحلية، يمكنك إنشاء المؤسسة والفرع الأولين.'),
+          const Text(
+            'لا توجد عضوية بعد. إذا كان بريدك مدرجاً في قائمة السماح المحلية، يمكنك إنشاء المؤسسة والفرع الأولين.',
+          ),
           const SizedBox(height: 20),
           Form(
             key: _formKey,
             child: Column(
               children: [
-                TextFormField(controller: _organizationName,
+                TextFormField(
+                  controller: _organizationName,
                   decoration: const InputDecoration(labelText: 'اسم المؤسسة'),
-                  validator: _required),
+                  validator: _required,
+                ),
                 const SizedBox(height: 12),
-                TextFormField(controller: _organizationCode,
+                TextFormField(
+                  controller: _organizationCode,
                   decoration: const InputDecoration(labelText: 'رمز المؤسسة'),
-                  validator: _required),
+                  validator: _required,
+                ),
                 const SizedBox(height: 12),
-                TextFormField(controller: _branchName,
-                  decoration: const InputDecoration(labelText: 'اسم الفرع الأول'),
-                  validator: _required),
+                TextFormField(
+                  controller: _branchName,
+                  decoration: const InputDecoration(
+                    labelText: 'اسم الفرع الأول',
+                  ),
+                  validator: _required,
+                ),
                 const SizedBox(height: 12),
-                TextFormField(controller: _branchCode,
+                TextFormField(
+                  controller: _branchCode,
                   decoration: const InputDecoration(labelText: 'رمز الفرع'),
-                  validator: _required),
+                  validator: _required,
+                ),
               ],
             ),
           ),
@@ -319,8 +380,10 @@ class _InitialOrganizationSetupState
                 ? const CircularProgressIndicator()
                 : const Text('إنشاء المؤسسة والفرع'),
           ),
-          TextButton(onPressed: widget.onSignOut,
-            child: const Text('تسجيل الخروج')),
+          TextButton(
+            onPressed: widget.onSignOut,
+            child: const Text('تسجيل الخروج'),
+          ),
         ],
       ),
     ),

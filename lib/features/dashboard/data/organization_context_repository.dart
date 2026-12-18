@@ -52,7 +52,7 @@ class OrganizationContextData {
 
 class OrganizationContextRepository {
   OrganizationContextRepository([SupabaseClient? client])
-      : _client = client ?? SupabaseConfig.client;
+    : _client = client ?? SupabaseConfig.client;
 
   final SupabaseClient _client;
 
@@ -124,7 +124,9 @@ class OrganizationContextRepository {
     final branchesByOrganization = <String, List<OrganizationBranch>>{};
     for (final row in branches) {
       final organizationId = row['organization_id'] as String;
-      branchesByOrganization.putIfAbsent(organizationId, () => []).add(
+      branchesByOrganization
+          .putIfAbsent(organizationId, () => [])
+          .add(
             OrganizationBranch(
               id: row['id'] as String,
               name: row['name'] as String,
@@ -157,8 +159,8 @@ class OrganizationContextRepository {
       final availableBranches = scopedBranchId == null
           ? organizationBranches
           : organizationBranches
-              .where((branch) => branch.id == scopedBranchId)
-              .toList();
+                .where((branch) => branch.id == scopedBranchId)
+                .toList();
 
       contexts.add(
         MembershipContext(

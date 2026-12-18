@@ -43,12 +43,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/', name: 'dashboard',
-        builder: (context, state) => const DashboardScreen()),
-      GoRoute(path: '/context', name: 'organization-context',
-        builder: (context, state) => const OrganizationContextScreen()),
-      GoRoute(path: '/login', name: 'login',
-        builder: (context, state) => const LoginScreen()),
+      GoRoute(
+        path: '/',
+        name: 'dashboard',
+        builder: (context, state) => const DashboardScreen(),
+      ),
+      GoRoute(
+        path: '/context',
+        name: 'organization-context',
+        builder: (context, state) => const OrganizationContextScreen(),
+      ),
+      GoRoute(
+        path: '/login',
+        name: 'login',
+        builder: (context, state) => const LoginScreen(),
+      ),
     ],
   );
   ref.onDispose(() {

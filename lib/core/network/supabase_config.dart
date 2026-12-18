@@ -2,7 +2,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseConfig {
   static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const String supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const String supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+  );
 
   static bool _isInitialized = false;
   static Object? _initializationError;
@@ -12,10 +14,10 @@ class SupabaseConfig {
 
   static bool get hasValidConfiguration {
     final uri = Uri.tryParse(supabaseUrl);
-    final isSecureRemote = uri != null &&
-        uri.scheme == 'https' &&
-        uri.host.isNotEmpty;
-    final localHost = uri != null &&
+    final isSecureRemote =
+        uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+    final localHost =
+        uri != null &&
         uri.scheme == 'http' &&
         (uri.host == 'localhost' ||
             uri.host == '127.0.0.1' ||

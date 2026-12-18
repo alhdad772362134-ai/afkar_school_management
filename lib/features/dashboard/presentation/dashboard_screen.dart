@@ -51,22 +51,35 @@ class DashboardScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('مرحباً بك',
-                        style: Theme.of(context).textTheme.headlineSmall),
+                    Text(
+                      'مرحباً بك',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
                     const SizedBox(height: 12),
-                    _InfoRow(label: 'المؤسسة', value: membership.organizationName),
-                    _InfoRow(label: 'رمز المؤسسة', value: membership.organizationCode),
+                    _InfoRow(
+                      label: 'المؤسسة',
+                      value: membership.organizationName,
+                    ),
+                    _InfoRow(
+                      label: 'رمز المؤسسة',
+                      value: membership.organizationCode,
+                    ),
                     _InfoRow(label: 'الفرع النشط', value: branch.name),
                     _InfoRow(label: 'رمز الفرع', value: branch.code),
                     _InfoRow(label: 'الدور', value: membership.roleName),
-                    _InfoRow(label: 'معرّف العضوية', value: membership.membershipId),
+                    _InfoRow(
+                      label: 'معرّف العضوية',
+                      value: membership.membershipId,
+                    ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 24),
-            Text('الوحدات المتاحة حسب صلاحيات عضويتك',
-                style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              'الوحدات المتاحة حسب صلاحيات عضويتك',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const SizedBox(height: 12),
             if (membership.permissions.isEmpty)
               const Card(
@@ -76,17 +89,18 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               )
             else
-              ...membership.permissions
-                  .map((permission) => Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.verified_user_outlined),
-                          title: Text(permission['name'] ?? permission['code'] ?? ''),
-                          subtitle: Text(
-                            '${permission['module'] ?? ''} · ${permission['code'] ?? ''}',
-                            textDirection: TextDirection.ltr,
-                          ),
-                        ),
-                      )),
+              ...membership.permissions.map(
+                (permission) => Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.verified_user_outlined),
+                    title: Text(permission['name'] ?? permission['code'] ?? ''),
+                    subtitle: Text(
+                      '${permission['module'] ?? ''} · ${permission['code'] ?? ''}',
+                      textDirection: TextDirection.ltr,
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(height: 24),
             Card(
               child: ListTile(
@@ -111,19 +125,21 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 120,
-              child: Text(label,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-            ),
-            Expanded(child: SelectableText(value)),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 120,
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
         ),
-      );
+        Expanded(child: SelectableText(value)),
+      ],
+    ),
+  );
 }
 
 class _MissingContextScreen extends StatelessWidget {
@@ -131,21 +147,21 @@ class _MissingContextScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('يجب اختيار المؤسسة والفرع قبل المتابعة.'),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () => context.go('/context'),
-                  child: const Text('اختيار السياق'),
-                ),
-              ],
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('يجب اختيار المؤسسة والفرع قبل المتابعة.'),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => context.go('/context'),
+              child: const Text('اختيار السياق'),
             ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
