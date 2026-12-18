@@ -8,6 +8,11 @@ INSERT INTO auth.users (id,email,email_confirmed_at) VALUES
 ('31000000-0000-0000-0000-000000000004','not-authorized@example.test',NOW()),
 ('31000000-0000-0000-0000-000000000005','expired-admin@example.test',NOW());
 
+-- Simulate a permission introduced by a later application release. It must
+-- remain ungranted to the first administrator until explicitly reviewed.
+INSERT INTO public.permissions(code,name,module)
+VALUES ('future.experimental','Future permission','future');
+
 INSERT INTO public.initial_admin_allowlist (email,authorized_by,expires_at) VALUES
 ('first-admin@example.test','deployment-operator',NOW()+INTERVAL '1 day'),
 ('second-admin@example.test','deployment-operator',NOW()+INTERVAL '1 day'),
@@ -49,7 +54,25 @@ BEGIN
         WHERE m.user_id='31000000-0000-0000-0000-000000000001'
           AND p.code='roles.manage'
     ) THEN
-        RAISE EXCEPTION 'Initial administrator role was not seeded with RBAC permissions.';
+        RAISE EXCEPTION 'Initial administrator role is missing roles.manage.';
+    END IF;
+    IF EXISTS (
+        SELECT 1
+        FROM public.memberships m
+        JOIN public.role_permissions rp ON rp.role_id=m.role_id
+        JOIN public.permissions p ON p.id=rp.permission_id
+        WHERE m.user_id='31000000-0000-0000-0000-000000000001'
+          AND p.code='future.experimental'
+    ) THEN
+        RAISE EXCEPTION 'A future permission was automatically granted to the bootstrap role.';
+    END IF;
+    IF (
+        SELECT count(*)
+        FROM public.memberships m
+        JOIN public.role_permissions rp ON rp.role_id=m.role_id
+        WHERE m.user_id='31000000-0000-0000-0000-000000000001'
+    ) <> 38 THEN
+        RAISE EXCEPTION 'Bootstrap role did not receive the expected explicit permission set.';
     END IF;
 END
 $test$;
