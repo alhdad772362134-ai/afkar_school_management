@@ -52,7 +52,7 @@ BEGIN
      FOR UPDATE;
 
     IF NOT FOUND
-       OR v_allowlist_entry.consumed_at IS NOT NULL
+       OR v_authorization.consumed_at IS NOT NULL
        OR v_authorization.expires_at <= NOW() THEN
         RAISE EXCEPTION 'This account is not authorized to initialize the institution.';
     END IF;
