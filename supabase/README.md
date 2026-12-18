@@ -15,12 +15,17 @@ project's approved deployment workflow:
    organization-wide membership.
 5. `005_organization_rbac.sql` seeds the initial permission catalog and adds
    scoped permission checks and guarded role/membership management RPCs.
+6. `006_user_membership_lifecycle.sql` adds invitations, membership status
+   management, and audit events.
+7. `007_last_organization_admin_guard.sql` serializes administrator-removing
+   role, role-permission, and membership-status changes per organization and
+   rejects a change that would leave no active organization-wide administrator.
 
 Important:
 
 - The application sync queue is device-local in Drift/SQLite. It is not a
   Supabase table and must never receive permissive client RLS policies.
-- Apply migrations 001-005 in one controlled deployment window when preparing
+- Apply migrations 001-007 in one controlled deployment window when preparing
   a new database; do not expose client traffic while the schema is partially installed.
 - Migration 002 uses PostgreSQL's `UNIQUE NULLS NOT DISTINCT` syntax and
   requires PostgreSQL 15 or newer.
@@ -122,10 +127,13 @@ RPC checks remain authoritative.
 
 ## Database integration tests
 
-A disposable PostgreSQL 17 harness applies migrations 001-005 and tests
+A disposable PostgreSQL 17 harness applies migrations 001-007 and tests
 one-time onboarding, tenant/branch isolation, permission scope, guarded role
-creation, membership role assignment, and prevention of privilege escalation.
-GitHub Actions runs these tests on relevant pull requests and pushes.
+creation, membership lifecycle, and last-organization-admin protection. The
+last-admin suite verifies rejected changes are atomic and uses two independent
+PostgreSQL sessions to race membership demotions; exactly one may remove an
+administrator when two are initially active. GitHub Actions runs these tests
+on relevant pull requests and pushes.
 
 Local commands (run only against a disposable local database):
 
@@ -163,8 +171,11 @@ invitation acceptance screen are a later Flutter presentation task.
 
 Existing Auth users who already have a profile can be linked through
 `create_organization_membership`. Membership status changes use
-`set_membership_status`; users cannot change their own status and the last
-active organization-wide administrator cannot be suspended. Membership
+`set_membership_status`; users cannot change their own status. Migration 007
+also protects the last active organization-wide administrator across role
+changes, role permission replacement, and membership suspension. The three
+RPCs share a transaction-scoped organization advisory lock and require
+`READ COMMITTED` isolation for a fresh post-lock view. Membership
 insert/update/delete operations are recorded in `audit_events`; audit reads
 require `audit.view` at the event scope. Invitation and audit tables have no
 direct client write access.
