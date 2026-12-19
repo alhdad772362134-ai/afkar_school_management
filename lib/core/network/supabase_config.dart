@@ -37,9 +37,7 @@ class SupabaseConfig {
     final isSecureRemote =
         uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
     final localHost =
-        uri != null &&
-        uri.scheme == 'http' &&
-        isAllowedLocalHost(uri.host);
+        uri != null && uri.scheme == 'http' && isAllowedLocalHost(uri.host);
 
     return (isSecureRemote || localHost) &&
         supabasePublishableKey.isNotEmpty &&

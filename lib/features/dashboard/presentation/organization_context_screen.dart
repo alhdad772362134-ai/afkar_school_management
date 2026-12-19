@@ -35,8 +35,7 @@ final activeSchoolContextProvider = StateProvider<ActiveSchoolContext?>(
 bool isActiveSchoolContextForUser(
   ActiveSchoolContext? context,
   String? userId,
-) =>
-    context != null && userId != null && context.userId == userId;
+) => context != null && userId != null && context.userId == userId;
 
 class OrganizationContextScreen extends ConsumerStatefulWidget {
   const OrganizationContextScreen({super.key});
@@ -78,8 +77,7 @@ class _OrganizationContextScreenState
             if (data.memberships.isEmpty && data.hasActiveMemberships) {
               return _MessagePanel(
                 title: 'لا توجد مؤسسة نشطة متاحة',
-                message:
-                    'لديك عضوية نشطة، لكن المؤسسة أو فروعها المرتبطة بها غير نشطة حالياً. تواصل مع مدير المؤسسة بدلاً من إنشاء مؤسسة جديدة.',
+                message: 'لديك عضوية نشطة، لكن المؤسسة أو فروعها المرتبطة بها غير نشطة حالياً. تواصل مع مدير المؤسسة بدلاً من إنشاء مؤسسة جديدة.',
                 actionLabel: 'إعادة تحميل',
                 onAction: () => ref.invalidate(organizationContextProvider),
               );
@@ -218,7 +216,8 @@ class _OrganizationContextScreenState
                               ref
                                   .read(activeSchoolContextProvider.notifier)
                                   .state = ActiveSchoolContext(
-                                userId: SupabaseConfig.client.auth.currentUser!.id,
+                                userId:
+                                    SupabaseConfig.client.auth.currentUser!.id,
                                 membership: selectedMembership,
                                 branch: branch,
                               );

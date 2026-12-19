@@ -29,8 +29,9 @@ void main() {
     expect(isActiveSchoolContextForUser(null, 'user-a'), isFalse);
   });
 
-  testWidgets('inactive organization membership never shows first setup form',
-      (tester) async {
+  testWidgets('inactive organization membership never shows first setup form', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -52,8 +53,9 @@ void main() {
     expect(find.text('تهيئة المؤسسة الأولى'), findsNothing);
   });
 
-  testWidgets('role grants are labelled as assigned permissions',
-      (tester) async {
+  testWidgets('role grants are labelled as assigned permissions', (
+    tester,
+  ) async {
     const branch = OrganizationBranch(id: 'branch-1', name: 'Main', code: 'M');
     const membership = MembershipContext(
       membershipId: 'membership-1',
