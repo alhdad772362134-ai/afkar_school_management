@@ -12,8 +12,10 @@ void main() {
     test('accepts only RFC1918 IPv4 ranges', () {
       expect(SupabaseConfig.isAllowedLocalHost('10.0.0.5'), isTrue);
       expect(SupabaseConfig.isAllowedLocalHost('192.168.1.20'), isTrue);
+      expect(SupabaseConfig.isAllowedLocalHost('172.16.0.0'), isTrue);
       expect(SupabaseConfig.isAllowedLocalHost('172.16.0.1'), isTrue);
       expect(SupabaseConfig.isAllowedLocalHost('172.31.255.254'), isTrue);
+      expect(SupabaseConfig.isAllowedLocalHost('172.31.255.255'), isTrue);
     });
 
     test('rejects public, out-of-range, and malformed hosts', () {
