@@ -16,10 +16,11 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeContext = ref.watch(activeSchoolContextProvider);
-    if (!isActiveSchoolContextForUser(
-      activeContext,
-      SupabaseConfig.client.auth.currentUser?.id,
-    )) {
+    if (activeContext == null ||
+        !isActiveSchoolContextForUser(
+          activeContext,
+          SupabaseConfig.client.auth.currentUser?.id,
+        )) {
       return const _MissingContextScreen();
     }
     final membership = activeContext.membership;
