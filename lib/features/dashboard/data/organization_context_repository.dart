@@ -43,11 +43,13 @@ class OrganizationContextData {
     required this.fullName,
     required this.email,
     required this.memberships,
+    required this.hasActiveMemberships,
   });
 
   final String fullName;
   final String email;
   final List<MembershipContext> memberships;
+  final bool hasActiveMemberships;
 }
 
 class OrganizationContextRepository {
@@ -79,6 +81,7 @@ class OrganizationContextRepository {
         fullName: (profile?['full_name'] as String?) ?? user.email ?? 'مستخدم',
         email: (profile?['email'] as String?) ?? user.email ?? '',
         memberships: const [],
+        hasActiveMemberships: false,
       );
     }
 
@@ -180,6 +183,7 @@ class OrganizationContextRepository {
       fullName: (profile?['full_name'] as String?) ?? user.email ?? 'مستخدم',
       email: (profile?['email'] as String?) ?? user.email ?? '',
       memberships: contexts,
+      hasActiveMemberships: true,
     );
   }
 
