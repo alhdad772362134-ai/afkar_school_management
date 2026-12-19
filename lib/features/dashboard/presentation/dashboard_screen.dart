@@ -10,7 +10,8 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
-    final isDarkMode = themeMode == ThemeMode.dark ||
+    final isDarkMode =
+        themeMode == ThemeMode.dark ||
         (themeMode == ThemeMode.system &&
             MediaQuery.platformBrightnessOf(context) == Brightness.dark);
 
@@ -24,8 +25,9 @@ class DashboardScreen extends ConsumerWidget {
               icon: Icon(isDarkMode ? Icons.light_mode : Icons.dark_mode),
               tooltip: 'تبديل المظهر',
               onPressed: () {
-                ref.read(themeModeProvider.notifier).state =
-                    isDarkMode ? ThemeMode.light : ThemeMode.dark;
+                ref.read(themeModeProvider.notifier).state = isDarkMode
+                    ? ThemeMode.light
+                    : ThemeMode.dark;
               },
             ),
           ],
@@ -39,7 +41,8 @@ class DashboardScreen extends ConsumerWidget {
               Card(
                 elevation: 4,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
+                  borderRadius: BorderRadius.circular(16),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(24.0),
                   child: Column(
@@ -47,9 +50,11 @@ class DashboardScreen extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.school,
-                              size: 40,
-                              color: Theme.of(context).colorScheme.primary),
+                          Icon(
+                            Icons.school,
+                            size: 40,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                           const SizedBox(width: 16),
                           Expanded(
                             child: Column(
@@ -57,17 +62,13 @@ class DashboardScreen extends ConsumerWidget {
                               children: [
                                 Text(
                                   'مرحباً بك في نظام إدارة المؤسسات التعليمية',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
+                                  style: Theme.of(context).textTheme.titleLarge
                                       ?.copyWith(fontWeight: FontWeight.bold),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   'منصة سحابية متكاملة لإدارة الفروع، الطلاب، الحضور، والرسوم بدعم العمل دون إنترنت (Offline-First)',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodyMedium
+                                  style: Theme.of(context).textTheme.bodyMedium
                                       ?.copyWith(color: Colors.grey[600]),
                                 ),
                               ],
@@ -84,9 +85,7 @@ class DashboardScreen extends ConsumerWidget {
               // System Status Grid
               Text(
                 'حالة النظام الأساسية',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
+                style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
@@ -134,7 +133,8 @@ class DashboardScreen extends ConsumerWidget {
               Card(
                 elevation: 2,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
+                  borderRadius: BorderRadius.circular(16),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(20.0),
                   child: Column(
@@ -142,20 +142,22 @@ class DashboardScreen extends ConsumerWidget {
                     children: [
                       Text(
                         'المميزات المعمارية والتقنية:',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleSmall
+                        style: Theme.of(context).textTheme.titleSmall
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 12),
                       _buildFeatureItem(
-                          'هيكل Feature-Based مع فصل Presentation وDomain وData'),
+                        'هيكل Feature-Based مع فصل Presentation وDomain وData',
+                      ),
                       _buildFeatureItem(
-                          'إدارة الحالة المركزية باستخدام Riverpod'),
+                        'إدارة الحالة المركزية باستخدام Riverpod',
+                      ),
                       _buildFeatureItem(
-                          'التوجيه الديناميكي الحديث باستخدام GoRouter'),
+                        'التوجيه الديناميكي الحديث باستخدام GoRouter',
+                      ),
                       _buildFeatureItem(
-                          'دعم كامل للغة العربية (RTL) وتصميم عصري متجاوب'),
+                        'دعم كامل للغة العربية (RTL) وتصميم عصري متجاوب',
+                      ),
                     ],
                   ),
                 ),
@@ -167,11 +169,13 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatusCard(BuildContext context,
-      {required String title,
-      required String subtitle,
-      required IconData icon,
-      required Color color}) {
+  Widget _buildStatusCard(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+  }) {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -183,12 +187,15 @@ class DashboardScreen extends ConsumerWidget {
           children: [
             Icon(icon, color: color, size: 28),
             const SizedBox(height: 8),
-            Text(title,
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold, fontSize: 14)),
+            Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
             const SizedBox(height: 2),
-            Text(subtitle,
-                style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+            Text(
+              subtitle,
+              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+            ),
           ],
         ),
       ),

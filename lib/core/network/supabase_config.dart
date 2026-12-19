@@ -5,7 +5,7 @@ class SupabaseConfig {
     'SUPABASE_URL',
     defaultValue: 'https://placeholder.supabase.co',
   );
-  
+
   static const String supabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
     defaultValue: 'placeholder-anon-key',
@@ -36,7 +36,9 @@ class SupabaseConfig {
 
   static SupabaseClient get client {
     if (!_isInitialized) {
-      throw StateError('Supabase is not initialized or initialization failed: $_initializationError');
+      throw StateError(
+        'Supabase is not initialized or initialization failed: $_initializationError',
+      );
     }
     return Supabase.instance.client;
   }

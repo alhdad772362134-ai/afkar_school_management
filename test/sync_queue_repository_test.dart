@@ -19,7 +19,9 @@ void main() {
   });
 
   Future<void> enqueue(String id, {int maxRetries = 2}) {
-    return database.into(database.syncQueueTable).insert(
+    return database
+        .into(database.syncQueueTable)
+        .insert(
           SyncQueueTableCompanion.insert(
             id: id,
             targetTable: 'local_organizations',

@@ -20,46 +20,53 @@ class SyncQueueRepository {
     }
 
     return _database.transaction(() async {
-      final candidates = await (_database.select(_database.syncQueueTable)
-            ..where((row) => row.status.equals('PENDING'))
-            ..orderBy([
-              (row) => OrderingTerm(
+      final candidates =
+          await (_database.select(_database.syncQueueTable)
+                ..where((row) => row.status.equals('PENDING'))
+                ..orderBy([
+                  (row) => OrderingTerm(
                     expression: row.createdAt,
                     mode: OrderingMode.asc,
                   ),
-            ])
-            ..limit(limit))
-          .get();
+                ])
+                ..limit(limit))
+              .get();
 
       if (candidates.isEmpty) return <SyncQueueTableData>[];
 
       final ids = candidates.map((item) => item.id).toList(growable: false);
-      await (_database.update(_database.syncQueueTable)
-            ..where((row) => row.id.isIn(ids) & row.status.equals('PENDING')))
-          .write(const SyncQueueTableCompanion(
-        status: Value('SYNCING'),
-        errorMessage: Value(null),
-      ));
+      await (_database.update(
+        _database.syncQueueTable,
+      )..where((row) => row.id.isIn(ids) & row.status.equals('PENDING'))).write(
+        const SyncQueueTableCompanion(
+          status: Value('SYNCING'),
+          errorMessage: Value(null),
+        ),
+      );
 
       return (_database.select(_database.syncQueueTable)
             ..where((row) => row.id.isIn(ids) & row.status.equals('SYNCING'))
             ..orderBy([
               (row) => OrderingTerm(
-                    expression: row.createdAt,
-                    mode: OrderingMode.asc,
-                  ),
+                expression: row.createdAt,
+                mode: OrderingMode.asc,
+              ),
             ]))
           .get();
     });
   }
 
   Future<void> markCompleted(String id) async {
-    final changed = await (_database.update(_database.syncQueueTable)
-          ..where((row) => row.id.equals(id) & row.status.equals('SYNCING')))
-        .write(SyncQueueTableCompanion(
-      status: const Value('COMPLETED'),
-      errorMessage: const Value(null),
-    ));
+    final changed =
+        await (_database.update(
+              _database.syncQueueTable,
+            )..where((row) => row.id.equals(id) & row.status.equals('SYNCING')))
+            .write(
+              SyncQueueTableCompanion(
+                status: const Value('COMPLETED'),
+                errorMessage: const Value(null),
+              ),
+            );
 
     if (changed != 1) {
       throw StateError('Queue item $id is not currently being processed.');
@@ -70,25 +77,30 @@ class SyncQueueRepository {
   /// configured retry limit is reached, then moved to FAILED for inspection.
   Future<void> markFailed(String id, String message) async {
     await _database.transaction(() async {
-      final item = await (_database.select(_database.syncQueueTable)
-            ..where((row) => row.id.equals(id) & row.status.equals('SYNCING')))
-          .getSingleOrNull();
+      final item =
+          await (_database.select(_database.syncQueueTable)..where(
+                (row) => row.id.equals(id) & row.status.equals('SYNCING'),
+              ))
+              .getSingleOrNull();
 
       if (item == null) {
         throw StateError('Queue item $id is not currently being processed.');
       }
 
       final nextRetryCount = item.retryCount + 1;
-      final nextStatus =
-          nextRetryCount >= item.maxRetries ? 'FAILED' : 'PENDING';
+      final nextStatus = nextRetryCount >= item.maxRetries
+          ? 'FAILED'
+          : 'PENDING';
 
       await (_database.update(_database.syncQueueTable)
             ..where((row) => row.id.equals(id) & row.status.equals('SYNCING')))
-          .write(SyncQueueTableCompanion(
-        retryCount: Value(nextRetryCount),
-        status: Value(nextStatus),
-        errorMessage: Value(message),
-      ));
+          .write(
+            SyncQueueTableCompanion(
+              retryCount: Value(nextRetryCount),
+              status: Value(nextStatus),
+              errorMessage: Value(message),
+            ),
+          );
     });
   }
 
