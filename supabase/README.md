@@ -15,17 +15,18 @@ project's approved deployment workflow:
    organization-wide membership.
 5. `005_organization_rbac.sql` seeds the initial permission catalog and adds
    scoped permission checks and guarded role/membership management RPCs.
-6. `006_user_membership_lifecycle.sql` adds invitations, membership status
-   management, and audit events.
+6. `006_user_membership_lifecycle.sql` adds controlled invitations, membership
+   lifecycle operations, and scope-filtered audit events.
 7. `007_last_organization_admin_guard.sql` serializes administrator-removing
-   role, role-permission, and membership-status changes per organization and
-   rejects a change that would leave no active organization-wide administrator.
+   operations and preserves one active organization-wide administrator.
+8. `008_explicit_initial_admin_permissions.sql` pins the bootstrap role to an
+   explicit permission allowlist and updates existing reserved bootstrap roles.
 
 Important:
 
 - The application sync queue is device-local in Drift/SQLite. It is not a
   Supabase table and must never receive permissive client RLS policies.
-- Apply migrations 001-007 in one controlled deployment window when preparing
+- Apply migrations 001-008 in one controlled deployment window when preparing
   a new database; do not expose client traffic while the schema is partially installed.
 - Migration 002 uses PostgreSQL's `UNIQUE NULLS NOT DISTINCT` syntax and
   requires PostgreSQL 15 or newer.
@@ -42,8 +43,8 @@ Important:
   trusted server operation with an explicit editable-field allowlist exists.
 - The initial administrator is provisioned only through the controlled,
   one-time allowlist workflow below. This is not public self-service signup.
-- The bootstrap role receives the initial permission catalog when created by
-  the updated bootstrap RPC in migration 005.
+- The bootstrap role receives only the explicit permission allowlist in migration
+  008; adding future catalog entries does not grant them automatically.
 - Other roles receive only the permissions explicitly granted through the
   guarded RBAC functions.
 
@@ -53,7 +54,7 @@ Migration 004 creates `public.initial_admin_allowlist` without client read or
 write access. A trusted project operator must add a short-lived authorization
 for the exact email address of an invited, confirmed Supabase Auth user.
 
-After reviewing and applying migrations 001-005 in the approved deployment
+After reviewing and applying migrations 001-008 in the approved deployment
 window:
 
 1. Invite/create the intended initial administrator in Supabase Auth and
@@ -97,7 +98,9 @@ The authorization rule is evaluated against both organization and branch:
 - A branch membership can exercise its role permissions only in that branch.
 - A branch-scoped membership cannot receive organization-wide role-management
   privileges merely because a permission is present in its role.
-- The initial administrator role is populated with the initial catalog.
+- The initial administrator role is populated with a reviewed, explicit
+  permission allowlist by migration 008; later permission catalog additions are
+  not automatically granted.
 - New organization roles can be created only by a caller with
   `roles.manage` organization-wide.
 - Role permission assignment is limited to permissions the caller already
@@ -127,13 +130,11 @@ RPC checks remain authoritative.
 
 ## Database integration tests
 
-A disposable PostgreSQL 17 harness applies migrations 001-007 and tests
+A disposable PostgreSQL 17 harness applies migrations 001-008 and tests
 one-time onboarding, tenant/branch isolation, permission scope, guarded role
-creation, membership lifecycle, and last-organization-admin protection. The
-last-admin suite verifies rejected changes are atomic and uses two independent
-PostgreSQL sessions to race membership demotions; exactly one may remove an
-administrator when two are initially active. GitHub Actions runs these tests
-on relevant pull requests and pushes.
+creation, membership lifecycle, last-organization-admin protection, and the
+concurrent last-admin race. GitHub Actions runs these tests on relevant pull
+requests and pushes.
 
 Local commands (run only against a disposable local database):
 
@@ -144,10 +145,16 @@ psql -v ON_ERROR_STOP=1 -f supabase/migrations/002_security_and_constraints_fix.
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/003_branch_scoped_rls.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/004_initial_organization_bootstrap.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/005_organization_rbac.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/006_user_membership_lifecycle.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/007_last_organization_admin_guard.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/008_explicit_initial_admin_permissions.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/initial_organization_bootstrap.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_fixtures.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rbac_permissions.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/membership_lifecycle.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/last_organization_admin.sql
+bash supabase/tests/last_organization_admin_concurrency.sh
 ```
 
 The test harness does not connect to or modify the hosted Supabase project.
@@ -171,11 +178,8 @@ invitation acceptance screen are a later Flutter presentation task.
 
 Existing Auth users who already have a profile can be linked through
 `create_organization_membership`. Membership status changes use
-`set_membership_status`; users cannot change their own status. Migration 007
-also protects the last active organization-wide administrator across role
-changes, role permission replacement, and membership suspension. The three
-RPCs share a transaction-scoped organization advisory lock and require
-`READ COMMITTED` isolation for a fresh post-lock view. Membership
+`set_membership_status`; users cannot change their own status and the last
+active organization-wide administrator cannot be suspended. Membership
 insert/update/delete operations are recorded in `audit_events`; audit reads
 require `audit.view` at the event scope. Invitation and audit tables have no
 direct client write access.
