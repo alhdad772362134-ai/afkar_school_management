@@ -1,7 +1,12 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-// Theme mode provider for toggling light/dark mode
+import '../../auth/data/auth_repository.dart';
+import 'organization_context_screen.dart';
+
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 
 class DashboardScreen extends ConsumerWidget {
@@ -9,202 +14,155 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final themeMode = ref.watch(themeModeProvider);
-    final isDarkMode = themeMode == ThemeMode.dark ||
-        (themeMode == ThemeMode.system &&
-            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+    final activeContext = ref.watch(activeSchoolContextProvider);
+    if (activeContext == null) {
+      return const _MissingContextScreen();
+    }
+    final membership = activeContext.membership;
+    final branch = activeContext.branch;
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('نظام إدارة المدارس والمعاهد - أفكار'),
+          title: const Text('أفكار لإدارة المدارس'),
           actions: [
             IconButton(
-              icon: Icon(isDarkMode ? Icons.light_mode : Icons.dark_mode),
-              tooltip: 'تبديل المظهر',
-              onPressed: () {
-                ref.read(themeModeProvider.notifier).state =
-                    isDarkMode ? ThemeMode.light : ThemeMode.dark;
+              tooltip: 'تغيير المؤسسة أو الفرع',
+              onPressed: () => context.go('/context'),
+              icon: const Icon(Icons.swap_horiz),
+            ),
+            IconButton(
+              tooltip: 'تسجيل الخروج',
+              onPressed: () async {
+                await ref.read(authRepositoryProvider).signOut();
+                ref.read(activeSchoolContextProvider.notifier).state = null;
+                if (context.mounted) context.go('/login');
               },
+              icon: const Icon(Icons.logout),
             ),
           ],
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Welcome Banner Card
-              Card(
-                elevation: 4,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
-                child: Padding(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.school,
-                              size: 40,
-                              color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'مرحباً بك في نظام إدارة المؤسسات التعليمية',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(fontWeight: FontWeight.bold),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'منصة سحابية متكاملة لإدارة الفروع، الطلاب، الحضور، والرسوم بدعم العمل دون إنترنت (Offline-First)',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodyMedium
-                                      ?.copyWith(color: Colors.grey[600]),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // System Status Grid
-              Text(
-                'حالة النظام الأساسية',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 16,
-                mainAxisSpacing: 16,
-                childAspectRatio: 1.5,
-                children: [
-                  _buildStatusCard(
-                    context,
-                    title: 'قاعدة البيانات المحلية',
-                    subtitle: 'Drift & SQLite جاهزة',
-                    icon: Icons.storage,
-                    color: Colors.blue,
-                  ),
-                  _buildStatusCard(
-                    context,
-                    title: 'الخادم السحابي',
-                    subtitle: 'Supabase مهيأ وآمن',
-                    icon: Icons.cloud,
-                    color: Colors.teal,
-                  ),
-                  _buildStatusCard(
-                    context,
-                    title: 'محرك المزامنة',
-                    subtitle: 'قائمة الانتظار (Sync Queue)',
-                    icon: Icons.sync,
-                    color: Colors.orange,
-                  ),
-                  _buildStatusCard(
-                    context,
-                    title: 'الأمان وعزل البيانات',
-                    subtitle: 'سياسات RLS مفعلة',
-                    icon: Icons.security,
-                    color: Colors.purple,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              // Architecture Features Summary
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
-                child: Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'المميزات المعمارية والتقنية:',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleSmall
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 12),
-                      _buildFeatureItem(
-                          'هيكل Feature-Based مع فصل Presentation وDomain وData'),
-                      _buildFeatureItem(
-                          'إدارة الحالة المركزية باستخدام Riverpod'),
-                      _buildFeatureItem(
-                          'التوجيه الديناميكي الحديث باستخدام GoRouter'),
-                      _buildFeatureItem(
-                          'دعم كامل للغة العربية (RTL) وتصميم عصري متجاوب'),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusCard(BuildContext context,
-      {required String title,
-      required String subtitle,
-      required IconData icon,
-      required Color color}) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
+        body: ListView(
+          padding: const EdgeInsets.all(24),
           children: [
-            Icon(icon, color: color, size: 28),
-            const SizedBox(height: 8),
-            Text(title,
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold, fontSize: 14)),
-            const SizedBox(height: 2),
-            Text(subtitle,
-                style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'مرحباً بك',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 12),
+                    _InfoRow(
+                      label: 'المؤسسة',
+                      value: membership.organizationName,
+                    ),
+                    _InfoRow(
+                      label: 'رمز المؤسسة',
+                      value: membership.organizationCode,
+                    ),
+                    _InfoRow(label: 'الفرع النشط', value: branch.name),
+                    _InfoRow(label: 'رمز الفرع', value: branch.code),
+                    _InfoRow(label: 'الدور', value: membership.roleName),
+                    _InfoRow(
+                      label: 'معرّف العضوية',
+                      value: membership.membershipId,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'الوحدات المتاحة حسب صلاحيات عضويتك',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            if (membership.permissions.isEmpty)
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('لم تُرجع قاعدة البيانات صلاحيات لهذا الدور.'),
+                ),
+              )
+            else
+              ...membership.permissions.map(
+                (permission) => Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.verified_user_outlined),
+                    title: Text(permission['name'] ?? permission['code'] ?? ''),
+                    subtitle: Text(
+                      '${permission['module'] ?? ''} · ${permission['code'] ?? ''}',
+                      textDirection: TextDirection.ltr,
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 24),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.security),
+                title: const Text('نطاق الوصول'),
+                subtitle: const Text(
+                  'بيانات المؤسسة والعضوية والصلاحيات محمّلة من قاعدة البيانات، وتبقى سياسات RLS هي مرجع الحماية النهائي.',
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildFeatureItem(String text) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        children: [
-          const Icon(Icons.check_circle, color: Colors.green, size: 18),
-          const SizedBox(width: 8),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 13))),
-        ],
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 120,
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+        Expanded(child: SelectableText(value)),
+      ],
+    ),
+  );
+}
+
+class _MissingContextScreen extends StatelessWidget {
+  const _MissingContextScreen();
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('يجب اختيار المؤسسة والفرع قبل المتابعة.'),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => context.go('/context'),
+              child: const Text('اختيار السياق'),
+            ),
+          ],
+        ),
       ),
-    );
-  }
+    ),
+  );
 }

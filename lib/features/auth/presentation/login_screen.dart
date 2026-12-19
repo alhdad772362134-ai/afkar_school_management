@@ -1,6 +1,9 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../data/auth_repository.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -39,7 +42,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         password: _passwordController.text,
       );
       if (mounted) {
-        context.go('/');
+        context.go('/context');
       }
     } catch (_) {
       if (mounted) {
@@ -69,7 +72,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Card(
                 elevation: 4,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
+                  borderRadius: BorderRadius.circular(16),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(32.0),
                   child: Form(
@@ -78,23 +82,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Icon(Icons.school,
-                            size: 60,
-                            color: Theme.of(context).colorScheme.primary),
+                        Icon(
+                          Icons.school,
+                          size: 60,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                         const SizedBox(height: 16),
                         Text(
                           'تسجيل الدخول للنظام',
                           textAlign: TextAlign.center,
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
+                          style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           'نظام إدارة المدارس والمعاهد - أفكار',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                          style: TextStyle(
+                            color: Colors.grey[600],
+                            fontSize: 13,
+                          ),
                         ),
                         const SizedBox(height: 32),
                         if (_errorMessage != null) ...[
@@ -108,7 +115,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             child: Text(
                               _errorMessage!,
                               style: const TextStyle(
-                                  color: Colors.red, fontSize: 13),
+                                color: Colors.red,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -121,10 +130,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             prefixIcon: Icon(Icons.email),
                             border: OutlineInputBorder(),
                           ),
-                          validator: (value) =>
-                              value == null || value.isEmpty
-                                  ? 'يرجى إدخال البريد الإلكتروني'
-                                  : null,
+                          validator: (value) => value == null || value.isEmpty
+                              ? 'يرجى إدخال البريد الإلكتروني'
+                              : null,
                         ),
                         const SizedBox(height: 16),
                         TextFormField(
@@ -135,10 +143,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             prefixIcon: Icon(Icons.lock),
                             border: OutlineInputBorder(),
                           ),
-                          validator: (value) =>
-                              value == null || value.isEmpty
-                                  ? 'يرجى إدخال كلمة المرور'
-                                  : null,
+                          validator: (value) => value == null || value.isEmpty
+                              ? 'يرجى إدخال كلمة المرور'
+                              : null,
                         ),
                         const SizedBox(height: 24),
                         ElevatedButton(
@@ -152,10 +159,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Text('دخول',
+                              : const Text(
+                                  'دخول',
                                   style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold)),
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                         ),
                       ],
                     ),

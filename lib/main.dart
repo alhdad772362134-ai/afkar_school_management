@@ -1,13 +1,16 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+
 import 'core/theme/app_theme.dart';
 import 'core/router/app_router.dart';
 import 'core/network/supabase_config.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Initialize Supabase client
   try {
     await SupabaseConfig.initialize();
@@ -15,11 +18,7 @@ void main() async {
     debugPrint('Supabase initialization warning: $e');
   }
 
-  runApp(
-    const ProviderScope(
-      child: SchoolManagementApp(),
-    ),
-  );
+  runApp(const ProviderScope(child: SchoolManagementApp()));
 }
 
 class SchoolManagementApp extends ConsumerWidget {
@@ -42,10 +41,7 @@ class SchoolManagementApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [
-        Locale('ar', 'SA'),
-        Locale('en', 'US'),
-      ],
+      supportedLocales: const [Locale('ar', 'SA'), Locale('en', 'US')],
     );
   }
 }

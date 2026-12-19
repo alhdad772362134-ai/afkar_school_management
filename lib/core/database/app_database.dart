@@ -4,7 +4,8 @@ import 'package:uuid/uuid.dart';
 
 import 'connection/unsupported.dart'
     if (dart.library.io) 'connection/native.dart'
-    if (dart.library.html) 'connection/web.dart' as conn;
+    if (dart.library.html) 'connection/web.dart'
+    as conn;
 
 part 'app_database.g.dart';
 
@@ -14,7 +15,7 @@ class LocalOrganizations extends Table {
   TextColumn get code => text()();
   TextColumn get settings => text().nullable()();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
-  
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -39,7 +40,9 @@ class SyncQueueTable extends Table {
   TextColumn get payload => text()(); // JSON string
   IntColumn get retryCount => integer().withDefault(const Constant(0))();
   IntColumn get maxRetries => integer().withDefault(const Constant(5))();
-  TextColumn get status => text().withDefault(const Constant('PENDING'))(); // PENDING, SYNCING, COMPLETED, FAILED
+  TextColumn get status => text().withDefault(
+    const Constant('PENDING'),
+  )(); // PENDING, SYNCING, COMPLETED, FAILED
   TextColumn get errorMessage => text().nullable()();
   DateTimeColumn get createdAt => dateTime().nullable()();
 
