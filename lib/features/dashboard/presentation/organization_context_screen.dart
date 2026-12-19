@@ -32,6 +32,12 @@ final activeSchoolContextProvider = StateProvider<ActiveSchoolContext?>(
   (ref) => null,
 );
 
+bool isActiveSchoolContextForUser(
+  ActiveSchoolContext? context,
+  String? userId,
+) =>
+    context != null && userId != null && context.userId == userId;
+
 class OrganizationContextScreen extends ConsumerStatefulWidget {
   const OrganizationContextScreen({super.key});
   @override
