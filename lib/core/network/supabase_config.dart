@@ -13,6 +13,25 @@ class SupabaseConfig {
   static bool get isInitialized => _isInitialized;
   static Object? get initializationError => _initializationError;
 
+  static bool isAllowedLocalHost(String host) {
+    if (host == 'localhost' || host == '127.0.0.1' || host == '10.0.2.2') {
+      return true;
+    }
+
+    final octets = host.split('.');
+    if (octets.length != 4) return false;
+    final parts = octets.map(int.tryParse).toList();
+    if (parts.any((part) => part == null || part < 0 || part > 255)) {
+      return false;
+    }
+
+    final first = parts[0]!;
+    final second = parts[1]!;
+    return first == 10 ||
+        (first == 192 && second == 168) ||
+        (first == 172 && second >= 16 && second <= 31);
+  }
+
   static bool get hasValidConfiguration {
     final uri = Uri.tryParse(supabaseUrl);
     final isSecureRemote =
@@ -20,12 +39,7 @@ class SupabaseConfig {
     final localHost =
         uri != null &&
         uri.scheme == 'http' &&
-        (uri.host == 'localhost' ||
-            uri.host == '127.0.0.1' ||
-            uri.host == '10.0.2.2' ||
-            uri.host.startsWith('192.168.') ||
-            uri.host.startsWith('10.') ||
-            uri.host.startsWith('172.'));
+        isAllowedLocalHost(uri.host);
 
     return (isSecureRemote || localHost) &&
         supabasePublishableKey.isNotEmpty &&
