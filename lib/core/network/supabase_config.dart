@@ -2,8 +2,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseConfig {
   static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const String supabaseAnonKey = String.fromEnvironment(
-    'SUPABASE_ANON_KEY',
+  static const String supabasePublishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: String.fromEnvironment('SUPABASE_ANON_KEY'),
   );
 
   static bool _isInitialized = false;
@@ -27,14 +28,14 @@ class SupabaseConfig {
             uri.host.startsWith('172.'));
 
     return (isSecureRemote || localHost) &&
-        supabaseAnonKey.isNotEmpty &&
-        !supabaseAnonKey.startsWith('placeholder');
+        supabasePublishableKey.isNotEmpty &&
+        !supabasePublishableKey.startsWith('placeholder');
   }
 
   static Future<void> initialize() async {
     if (!hasValidConfiguration) {
       _initializationError = StateError(
-        'مرر SUPABASE_URL و SUPABASE_ANON_KEY عبر --dart-define لتشغيل الاتصال.',
+        'مرر SUPABASE_URL و SUPABASE_PUBLISHABLE_KEY عبر --dart-define لتشغيل الاتصال.',
       );
       throw _initializationError!;
     }
@@ -42,7 +43,7 @@ class SupabaseConfig {
     try {
       await Supabase.initialize(
         url: supabaseUrl,
-        anonKey: supabaseAnonKey,
+        publishableKey: supabasePublishableKey,
         authOptions: const FlutterAuthClientOptions(
           authFlowType: AuthFlowType.pkce,
         ),
