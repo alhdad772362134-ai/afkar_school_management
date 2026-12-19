@@ -1,5 +1,4 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -99,7 +98,7 @@ class _OrganizationContextScreenState
                     Text(data.email),
                     const SizedBox(height: 24),
                     DropdownButtonFormField<String>(
-                      value: selectedMembership.membershipId,
+                      initialValue: selectedMembership.membershipId,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'العضوية / المؤسسة',
@@ -123,7 +122,7 @@ class _OrganizationContextScreenState
                     ),
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
-                      value: selectedBranchId,
+                      initialValue: selectedBranchId,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'الفرع',
