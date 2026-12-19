@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../auth/data/auth_repository.dart';
+import '../../../core/network/supabase_config.dart';
 import 'organization_context_screen.dart';
 
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
@@ -15,7 +16,11 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeContext = ref.watch(activeSchoolContextProvider);
-    if (activeContext == null) {
+    if (activeContext == null ||
+        !isActiveSchoolContextForUser(
+          activeContext,
+          SupabaseConfig.client.auth.currentUser?.id,
+        )) {
       return const _MissingContextScreen();
     }
     final membership = activeContext.membership;
@@ -78,7 +83,7 @@ class DashboardScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 24),
             Text(
-              'الوحدات المتاحة حسب صلاحيات عضويتك',
+              'الصلاحيات المسندة للدور (ويُقيّد استخدامها بنطاق العضوية)',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),

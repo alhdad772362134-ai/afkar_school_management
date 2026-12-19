@@ -17,7 +17,13 @@ final organizationContextProvider = FutureProvider<OrganizationContextData>(
 );
 
 class ActiveSchoolContext {
-  const ActiveSchoolContext({required this.membership, required this.branch});
+  const ActiveSchoolContext({
+    required this.userId,
+    required this.membership,
+    required this.branch,
+  });
+
+  final String userId;
   final MembershipContext membership;
   final OrganizationBranch branch;
 }
@@ -25,6 +31,11 @@ class ActiveSchoolContext {
 final activeSchoolContextProvider = StateProvider<ActiveSchoolContext?>(
   (ref) => null,
 );
+
+bool isActiveSchoolContextForUser(
+  ActiveSchoolContext? context,
+  String? userId,
+) => context != null && userId != null && context.userId == userId;
 
 class OrganizationContextScreen extends ConsumerStatefulWidget {
   const OrganizationContextScreen({super.key});
@@ -63,12 +74,21 @@ class _OrganizationContextScreenState
             onAction: () => ref.invalidate(organizationContextProvider),
           ),
           data: (data) {
+            if (data.memberships.isEmpty && data.hasActiveMemberships) {
+              return _MessagePanel(
+                title: 'لا توجد مؤسسة نشطة متاحة',
+                message: 'لديك عضوية نشطة، لكن المؤسسة أو فروعها المرتبطة بها غير نشطة حالياً. تواصل مع مدير المؤسسة بدلاً من إنشاء مؤسسة جديدة.',
+                actionLabel: 'إعادة تحميل',
+                onAction: () => ref.invalidate(organizationContextProvider),
+              );
+            }
             if (data.memberships.isEmpty) {
               return _InitialOrganizationSetup(
                 fullName: data.fullName,
                 email: data.email,
                 onCompleted: () => ref.invalidate(organizationContextProvider),
                 onSignOut: () async {
+                  ref.read(activeSchoolContextProvider.notifier).state = null;
                   await ref
                       .read(organizationContextRepositoryProvider)
                       .signOut();
@@ -159,7 +179,7 @@ class _OrganizationContextScreenState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'الصلاحيات الفعلية للدور',
+                              'الصلاحيات المسندة للدور',
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                             const SizedBox(height: 8),
@@ -196,6 +216,8 @@ class _OrganizationContextScreenState
                               ref
                                   .read(activeSchoolContextProvider.notifier)
                                   .state = ActiveSchoolContext(
+                                userId:
+                                    SupabaseConfig.client.auth.currentUser!.id,
                                 membership: selectedMembership,
                                 branch: branch,
                               );

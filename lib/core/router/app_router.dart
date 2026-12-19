@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
@@ -28,7 +29,14 @@ final routerProvider = Provider<GoRouter>((ref) {
   } catch (_) {
     authStream = const Stream.empty();
   }
-  final refreshListenable = GoRouterRefreshStream(authStream);
+  final authEvents = authStream.asBroadcastStream();
+  final refreshListenable = GoRouterRefreshStream(authEvents);
+  final authSubscription = authEvents.listen((state) {
+    if (state.event == AuthChangeEvent.signedIn ||
+        state.event == AuthChangeEvent.signedOut) {
+      ref.read(activeSchoolContextProvider.notifier).state = null;
+    }
+  });
   final router = GoRouter(
     initialLocation: '/',
     refreshListenable: refreshListenable,
@@ -61,6 +69,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
   ref.onDispose(() {
+    authSubscription.cancel();
     router.dispose();
     refreshListenable.dispose();
   });
