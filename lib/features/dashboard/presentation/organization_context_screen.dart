@@ -50,6 +50,19 @@ class _OrganizationContextScreenState
   String? _branchId;
 
   @override
+  void initState() {
+    super.initState();
+    // Defer the provider mutation until the first frame has completed. Riverpod
+    // does not allow changing provider state while the widget tree is building.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Re-entering context selection must never leave a previous dashboard
+      // context active while the user is choosing a different membership/branch.
+      ref.read(activeSchoolContextProvider.notifier).state = null;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final contextAsync = ref.watch(organizationContextProvider);
     return Directionality(
