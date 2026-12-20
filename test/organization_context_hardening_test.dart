@@ -92,4 +92,50 @@ void main() {
     expect(find.text('الصلاحيات المسندة للدور'), findsOneWidget);
     expect(find.text('الصلاحيات الفعلية للدور'), findsNothing);
   });
+
+  testWidgets('entering context selection clears the previous active context', (
+    tester,
+  ) async {
+    const branch = OrganizationBranch(id: 'branch-1', name: 'Main', code: 'M');
+    const membership = MembershipContext(
+      membershipId: 'membership-1',
+      organizationId: 'organization-1',
+      organizationName: 'School',
+      organizationCode: 'SCH',
+      branchId: 'branch-1',
+      roleName: 'Admin',
+      branches: [branch],
+      permissions: [],
+    );
+    const staleContext = ActiveSchoolContext(
+      userId: 'user-a',
+      membership: membership,
+      branch: branch,
+    );
+    final container = ProviderContainer(
+      overrides: [
+        activeSchoolContextProvider.overrideWith((ref) => staleContext),
+        organizationContextProvider.overrideWith(
+          (ref) async => const OrganizationContextData(
+            fullName: 'User',
+            email: 'user@example.test',
+            memberships: [membership],
+            hasActiveMemberships: true,
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: OrganizationContextScreen()),
+      ),
+    );
+
+    expect(container.read(activeSchoolContextProvider), isNull);
+    await tester.pumpAndSettle();
+    expect(find.text('اختيار المؤسسة والفرع'), findsOneWidget);
+  });
 }
