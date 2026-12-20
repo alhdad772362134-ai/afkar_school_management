@@ -50,6 +50,14 @@ class _OrganizationContextScreenState
   String? _branchId;
 
   @override
+  void initState() {
+    super.initState();
+    // Re-entering context selection must never leave a previous dashboard
+    // context active while the user is choosing a different membership/branch.
+    ref.read(activeSchoolContextProvider.notifier).state = null;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final contextAsync = ref.watch(organizationContextProvider);
     return Directionality(
