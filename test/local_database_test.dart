@@ -20,7 +20,9 @@ void main() {
       operation: 'INSERT',
       payload: '{"name": "Test School"}',
       dbAction: () async {
-        await database.into(database.localOrganizations).insert(
+        await database
+            .into(database.localOrganizations)
+            .insert(
               LocalOrganizationsCompanion.insert(
                 id: 'org-uuid-123',
                 name: 'Test School',
@@ -50,7 +52,9 @@ void main() {
         operation: 'INSERT',
         payload: '{"name": "Fail School"}',
         dbAction: () async {
-          await database.into(database.localOrganizations).insert(
+          await database
+              .into(database.localOrganizations)
+              .insert(
                 LocalOrganizationsCompanion.insert(
                   id: 'org-uuid-fail',
                   name: 'Fail School',

@@ -6,12 +6,10 @@ import 'package:afkar_school_management/core/network/supabase_config.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('App handles unauthenticated state and shows login screen', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: SchoolManagementApp(),
-      ),
-    );
+  testWidgets('App handles unauthenticated state and shows login screen', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const ProviderScope(child: SchoolManagementApp()));
     await tester.pumpAndSettle();
 
     expect(find.text('تسجيل الدخول للنظام'), findsOneWidget);

@@ -42,6 +42,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/004_initial_organization_bootstrap.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/005_organization_rbac.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/006_user_membership_lifecycle.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/007_last_organization_admin_guard.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/008_explicit_initial_admin_permissions.sql
       - name: Verify secure initial organization bootstrap
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/initial_organization_bootstrap.sql
       - name: Load tenant fixtures
@@ -52,3 +54,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/rbac_permissions.sql
       - name: Verify user and membership lifecycle
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/membership_lifecycle.sql
+      - name: Verify last organization administrator protection
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/last_organization_admin.sql
+      - name: Verify concurrent last administrator protection
+        run: bash supabase/tests/last_organization_admin_concurrency.sh
