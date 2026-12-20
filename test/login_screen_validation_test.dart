@@ -7,9 +7,7 @@ import 'package:afkar_school_management/features/auth/presentation/login_screen.
 void main() {
   testWidgets('login form requires an email and password', (tester) async {
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(home: LoginScreen()),
-      ),
+      const ProviderScope(child: MaterialApp(home: LoginScreen())),
     );
 
     await tester.tap(find.text('دخول'));
