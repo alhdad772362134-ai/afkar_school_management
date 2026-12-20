@@ -75,7 +75,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('مدارس أفكار — مدير المؤسسة'), findsOneWidget);
-      expect(find.text('فرع صنعاء (SNA)'), findsOneWidget);
 
       final openDashboard = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'فتح لوحة التحكم'),
@@ -84,6 +83,7 @@ void main() {
 
       await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
       await tester.pumpAndSettle();
+      expect(find.text('فرع صنعاء (SNA)'), findsOneWidget);
       await tester.tap(find.text('فرع صنعاء (SNA)').last);
       await tester.pumpAndSettle();
 
