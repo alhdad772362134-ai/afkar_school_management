@@ -5,11 +5,7 @@ import 'package:afkar_school_management/features/dashboard/data/organization_con
 import 'package:afkar_school_management/features/dashboard/presentation/organization_context_screen.dart';
 
 void main() {
-  const branch = OrganizationBranch(
-    id: 'branch-1',
-    name: 'Main',
-    code: 'MAIN',
-  );
+  const branch = OrganizationBranch(id: 'branch-1', name: 'Main', code: 'MAIN');
   const membership = MembershipContext(
     membershipId: 'membership-1',
     organizationId: 'organization-1',
