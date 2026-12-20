@@ -22,6 +22,23 @@ class GoRouterRefreshStream extends ChangeNotifier {
   }
 }
 
+/// Keeps authenticated navigation inside a valid organization/branch context.
+String? resolveAuthRedirect({
+  required bool isLoggedIn,
+  required String path,
+  required ActiveSchoolContext? activeContext,
+  required String? userId,
+}) {
+  if (!isLoggedIn && path != '/login') return '/login';
+  if (isLoggedIn && path == '/login') return '/context';
+  if (isLoggedIn &&
+      path == '/' &&
+      !isActiveSchoolContextForUser(activeContext, userId)) {
+    return '/context';
+  }
+  return null;
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   Stream<dynamic> authStream;
   try {
@@ -42,13 +59,18 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refreshListenable,
     redirect: (context, state) {
       var isLoggedIn = false;
+      String? userId;
       try {
-        isLoggedIn = SupabaseConfig.client.auth.currentSession != null;
+        final client = SupabaseConfig.client;
+        isLoggedIn = client.auth.currentSession != null;
+        userId = client.auth.currentUser?.id;
       } catch (_) {}
-      final path = state.uri.path;
-      if (!isLoggedIn && path != '/login') return '/login';
-      if (isLoggedIn && path == '/login') return '/context';
-      return null;
+      return resolveAuthRedirect(
+        isLoggedIn: isLoggedIn,
+        path: state.uri.path,
+        activeContext: ref.read(activeSchoolContextProvider),
+        userId: userId,
+      );
     },
     routes: [
       GoRoute(
