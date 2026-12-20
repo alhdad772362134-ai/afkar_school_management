@@ -8,6 +8,11 @@ INSERT INTO auth.users (id,email,email_confirmed_at) VALUES
 ('31000000-0000-0000-0000-000000000004','not-authorized@example.test',NOW()),
 ('31000000-0000-0000-0000-000000000005','expired-admin@example.test',NOW());
 
+-- A permission introduced after the reviewed bootstrap snapshot must not be
+-- silently inherited by the initial administrator.
+INSERT INTO public.permissions(code,name,module)
+VALUES ('future.experimental','Future permission','future');
+
 INSERT INTO public.initial_admin_allowlist (email,authorized_by,expires_at) VALUES
 ('first-admin@example.test','deployment-operator',NOW()+INTERVAL '1 day'),
 ('second-admin@example.test','deployment-operator',NOW()+INTERVAL '1 day'),
@@ -50,6 +55,16 @@ BEGIN
           AND p.code='roles.manage'
     ) THEN
         RAISE EXCEPTION 'Initial administrator role was not seeded with RBAC permissions.';
+    END IF;
+    IF EXISTS (
+        SELECT 1
+        FROM public.memberships m
+        JOIN public.role_permissions rp ON rp.role_id=m.role_id
+        JOIN public.permissions p ON p.id=rp.permission_id
+        WHERE m.user_id='31000000-0000-0000-0000-000000000001'
+          AND p.code='future.experimental'
+    ) THEN
+        RAISE EXCEPTION 'A future permission was automatically granted to the bootstrap role.';
     END IF;
 END
 $test$;
