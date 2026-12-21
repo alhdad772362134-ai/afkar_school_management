@@ -146,7 +146,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final membershipDropdown = find.byType(DropdownButtonFormField<String>).at(0);
+    final membershipDropdown = find
+        .byType(DropdownButtonFormField<String>)
+        .at(0);
     await tester.tap(membershipDropdown);
     await tester.pumpAndSettle();
     await tester.tap(find.text('المؤسسة الثانية — مدير فرع').last);

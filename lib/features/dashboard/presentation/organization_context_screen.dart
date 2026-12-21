@@ -222,7 +222,8 @@ class _OrganizationContextScreenState
                     ),
                     const SizedBox(height: 20),
                     FilledButton.icon(
-                      onPressed: selectedBranchId == null || currentUserId == null
+                      onPressed:
+                          selectedBranchId == null || currentUserId == null
                           ? null
                           : () {
                               final branch = branches.firstWhere(

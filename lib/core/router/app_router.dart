@@ -41,7 +41,9 @@ String? resolveAuthRedirect({
 
 final routerProvider = Provider<GoRouter>((ref) {
   final authRepository = ref.watch(authRepositoryProvider);
-  final authEvents = ref.watch(authStateChangesProvider.stream).asBroadcastStream();
+  final authEvents = ref
+      .watch(authStateChangesProvider.stream)
+      .asBroadcastStream();
   final refreshListenable = GoRouterRefreshStream(authEvents);
   final authSubscription = authEvents.listen((state) {
     if (state.event == AuthChangeEvent.signedIn ||

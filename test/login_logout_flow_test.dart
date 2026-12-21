@@ -53,7 +53,9 @@ ProviderContainer _containerFor(_FakeAuthRepository auth) {
   return ProviderContainer(
     overrides: [
       authRepositoryProvider.overrideWithValue(auth),
-      authStateChangesProvider.overrideWith((ref) => const Stream<AuthState>.empty()),
+      authStateChangesProvider.overrideWith(
+        (ref) => const Stream<AuthState>.empty(),
+      ),
       organizationContextProvider.overrideWith(
         (ref) async => const OrganizationContextData(
           fullName: 'Test User',
