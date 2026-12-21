@@ -32,7 +32,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          authRepositoryProvider.overrideWithValue(_UnauthenticatedRepository()),
+          authRepositoryProvider.overrideWithValue(
+            _UnauthenticatedRepository(),
+          ),
           authStateChangesProvider.overrideWith(
             (ref) => const Stream<AuthState>.empty(),
           ),
