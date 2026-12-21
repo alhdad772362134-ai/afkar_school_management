@@ -12,10 +12,12 @@ final authStateChangesProvider = StreamProvider<AuthState>((ref) {
 });
 
 final currentUserProvider = Provider<User?>((ref) {
+  ref.watch(authStateChangesProvider);
   return SupabaseConfig.client.auth.currentUser;
 });
 
 final currentUserIdProvider = Provider<String?>((ref) {
+  ref.watch(authStateChangesProvider);
   return SupabaseConfig.client.auth.currentUser?.id;
 });
 
