@@ -24,6 +24,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            currentUserIdProvider.overrideWith((ref) => 'user-a'),
             organizationContextProvider.overrideWith((ref) async => data),
           ],
           child: const MaterialApp(home: OrganizationContextScreen()),
@@ -68,6 +69,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            currentUserIdProvider.overrideWith((ref) => 'user-a'),
             organizationContextProvider.overrideWith((ref) async => data),
           ],
           child: const MaterialApp(home: OrganizationContextScreen()),

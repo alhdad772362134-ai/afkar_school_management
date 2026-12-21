@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:afkar_school_management/features/auth/data/auth_repository.dart';
 import 'package:afkar_school_management/features/dashboard/data/organization_context_repository.dart';
 import 'package:afkar_school_management/features/dashboard/presentation/organization_context_screen.dart';
 
@@ -37,6 +38,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          currentUserIdProvider.overrideWith((ref) => 'user-a'),
           organizationContextProvider.overrideWith(
             (ref) async => const OrganizationContextData(
               fullName: 'User',
@@ -75,6 +77,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          currentUserIdProvider.overrideWith((ref) => 'user-a'),
           organizationContextProvider.overrideWith(
             (ref) async => const OrganizationContextData(
               fullName: 'User',
@@ -114,6 +117,7 @@ void main() {
     );
     final container = ProviderContainer(
       overrides: [
+        currentUserIdProvider.overrideWith((ref) => 'user-a'),
         activeSchoolContextProvider.overrideWith((ref) => staleContext),
         organizationContextProvider.overrideWith(
           (ref) async => const OrganizationContextData(
