@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,16 +8,8 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/dashboard/presentation/organization_context_screen.dart';
 
-class GoRouterRefreshStream extends ChangeNotifier {
-  GoRouterRefreshStream(Stream<dynamic> stream) {
-    _subscription = stream.asBroadcastStream().listen((_) => notifyListeners());
-  }
-  late final StreamSubscription<dynamic> _subscription;
-  @override
-  void dispose() {
-    _subscription.cancel();
-    super.dispose();
-  }
+class _RouterRefreshNotifier extends ChangeNotifier {
+  void refresh() => notifyListeners();
 }
 
 /// Keeps authenticated navigation inside a valid organization/branch context.
@@ -41,16 +31,18 @@ String? resolveAuthRedirect({
 
 final routerProvider = Provider<GoRouter>((ref) {
   final authRepository = ref.watch(authRepositoryProvider);
-  final authEvents = ref
-      .watch(authStateChangesProvider.stream)
-      .asBroadcastStream();
-  final refreshListenable = GoRouterRefreshStream(authEvents);
-  final authSubscription = authEvents.listen((state) {
-    if (state.event == AuthChangeEvent.signedIn ||
-        state.event == AuthChangeEvent.signedOut) {
-      ref.read(activeSchoolContextProvider.notifier).state = null;
-    }
+  final refreshListenable = _RouterRefreshNotifier();
+
+  ref.listen<AsyncValue<AuthState>>(authStateChangesProvider, (_, next) {
+    next.whenData((state) {
+      refreshListenable.refresh();
+      if (state.event == AuthChangeEvent.signedIn ||
+          state.event == AuthChangeEvent.signedOut) {
+        ref.read(activeSchoolContextProvider.notifier).state = null;
+      }
+    });
   });
+
   final router = GoRouter(
     initialLocation: '/',
     refreshListenable: refreshListenable,
@@ -81,7 +73,6 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
   ref.onDispose(() {
-    authSubscription.cancel();
     router.dispose();
     refreshListenable.dispose();
   });

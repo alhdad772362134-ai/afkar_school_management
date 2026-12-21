@@ -8,7 +8,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:afkar_school_management/core/router/app_router.dart';
 import 'package:afkar_school_management/features/auth/data/auth_repository.dart';
 import 'package:afkar_school_management/features/dashboard/data/organization_context_repository.dart';
-import 'package:afkar_school_management/features/dashboard/presentation/dashboard_screen.dart';
 import 'package:afkar_school_management/features/dashboard/presentation/organization_context_screen.dart';
 
 class _FakeAuthRepository implements AuthRepository {
