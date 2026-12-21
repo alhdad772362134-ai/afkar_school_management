@@ -7,7 +7,7 @@
 - **Engineering lead / integrator:** owns architecture, roadmap, task breakdown, cross-PR review, and integration recommendations.
 - **Contributor A — backend/data:** database design, Supabase SQL migrations, RLS/RPC security, sync infrastructure, CI, and integration tests.
 - **Contributor B — Flutter/client:** Flutter architecture, UI/UX, routing, state management, local persistence, and client tests.
-- **Repository owner:** retains repository administration and final merge/deployment decisions.
+- **Repository owner:** retains repository administration and final merge/deployment decisions unless explicitly delegated.
 
 Contributor labels are role slots, not GitHub usernames. Record actual GitHub usernames only when confirmed by the repository owner.
 
@@ -36,9 +36,9 @@ Contributor labels are role slots, not GitHub usernames. Record actual GitHub us
 
 A PR is not ready to merge until its diff is reviewed, formatting/static analysis/tests pass, generated files and lockfiles are consistent, conflicts and overlapping work are resolved, and deployment/manual actions are documented.
 
-A green workflow is necessary but not sufficient; it does not prove end-to-end behavior on a physical Android device.
+A green workflow is necessary but not sufficient; it does not prove end-to-end behavior on a physical Android device or against a hosted Supabase project.
 
-## 5. Current project status (verified 2026-12-20)
+## 5. Current project status (verified 2026-12-21)
 
 ### Integrated into main
 
@@ -49,13 +49,23 @@ A green workflow is necessary but not sufficient; it does not prove end-to-end b
 - **PR #17** — post-login context/session hardening.
 - **PR #18** — Supabase migration documentation for migrations 001–008 and bootstrap permission-snapshot regression test.
 - **PR #10** — Flutter client architecture follow-up documentation.
+- **PR #19** — initial setup copy and no-membership/branch-selection widget coverage.
+- **PR #20** — authentication redirect policy and unit tests.
+- **PR #21** — clear stale active school context when re-entering context selection.
+- **PR #22** — login form required-field validation test.
+- **PR #23** — injectable authentication repository and login/logout widget-flow tests.
 
-The current main head at the time of this update is `1abb5a8b8c9f4673188b159624c334123385b3c3`. PR #8's merge commit is `90249c79ed6cd689da52e30ed3f9d0cb73609ba2`; PR #17's merge commit is `a0176356ac4670cb41a8fac3fb4a071e7e4424d2`. PR #18 and PR #10 were subsequently merged. The current main CI run after PR #18's merge passed database security integration. Do not infer that this proves hosted deployment or device-level acceptance.
+Current `main` head: `fe7706a2d01cfff4ac0a7bed1f9168c4336be8b7` (PR #23). The post-merge Flutter quality workflow completed successfully on this exact commit: format, analyze, and test. This is CI evidence only; it is not physical-device acceptance or proof of hosted Supabase deployment.
 
 ### Open / requires attention
 
-- **PR #9 — this coordination document:** documentation-only. Its branch is being refreshed against current main; do not treat its old 2026-12-16 status snapshot as current until this update is reviewed and merged.
-- **Issue #14 — Flutter login/context completion:** remains open for a final acceptance audit. Existing merged PRs provide login, membership/context loading, context selection, dashboard gating, and context hardening. Remaining work is to verify/expand widget coverage for membership selection and no-membership/initial-bootstrap states, and correct the initial-setup copy so it describes the database allowlist accurately rather than implying a local allowlist. Do not mark complete solely because PR #12/#17 merged.
+- **PR #9 — this coordination document:** documentation-only. This branch is refreshed from the current main baseline and records the current status. It is intentionally not merged pending repository-owner review.
+- **Issue #14 — Flutter login/context completion:** remains open. Merged PRs #19–#23 materially improve coverage, but the final acceptance audit found remaining gaps:
+  - The login/logout widget tests use a separate test GoRouter, not the production `routerProvider`; production redirect behavior is covered only by unit tests for `resolveAuthRedirect`.
+  - Membership/branch selection tests cover a single membership and one branch; add multi-membership switching and branch-scoped membership cases.
+  - The repository maps active membership rows to organization/branch data, but the screen's selection action still reads `SupabaseConfig.client.auth.currentUser!` directly. A fully injectable context/auth boundary is needed for isolated widget testing and to avoid an unguarded null assertion.
+  - The dashboard route validates that the selected context belongs to the current user, but does not re-fetch/revalidate membership status or branch validity after server-side membership/branch changes while the app remains open. Define and test the required invalidation/revalidation behavior.
+  - Verify the no-membership/bootstrap path and stale-context clearing in an integrated production-router test. Current no-membership copy and isolated widget tests exist.
 - **PR #6 — old Phase 6 implementation:** superseded by PR #7 and intentionally not to be merged. Its older migration 006 and related implementation must not be reintroduced.
 
 ### Current implementation boundaries
@@ -63,13 +73,13 @@ The current main head at the time of this update is `1abb5a8b8c9f4673188b159624c
 - Flutter currently has login, organization/branch context selection, and a context-gated dashboard. It is not yet the full school administration product.
 - Drift database schema version 1 contains local organization/branch snapshots and the sync queue; feature-specific academic/student tables and repositories are not yet implemented.
 - The local sync queue supports atomic local operation/outbox transactions and queue state transitions. A complete background worker, remote adapters, idempotent server protocol, and robust crash recovery remain future work.
-- The active organization/branch selection is currently held in app state; durable restoration and permission-aware route policy remain architectural follow-ups.
+- The active organization/branch selection is held in app state; durable restoration and live permission/membership revalidation remain follow-ups.
 - Supabase migrations 001–008, SQL tests, and Edge Function source are repository artifacts. No hosted Supabase deployment is confirmed or authorized by this document.
 - Authentication requires a real Supabase Auth user. Never invent or distribute a default email/password.
 
 ## 6. Work allocation and sequencing
 
-1. Finish the Issue #14 Flutter acceptance audit and missing tests/copy corrections without changing hosted services.
+1. Finish the Issue #14 Flutter acceptance audit and remaining integrated tests/context invalidation without changing hosted services.
 2. Complete and review the client session/context/permission foundation and define the offline sync worker boundary.
 3. Implement the academic structure (academic years, stages/levels, grades/classes, and sections) only after the client foundation is accepted.
 4. Implement student records and enrollment after the academic structure is stable.

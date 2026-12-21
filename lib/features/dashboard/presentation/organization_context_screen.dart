@@ -50,6 +50,19 @@ class _OrganizationContextScreenState
   String? _branchId;
 
   @override
+  void initState() {
+    super.initState();
+    // Defer the provider mutation until the first frame has completed. Riverpod
+    // does not allow changing provider state while the widget tree is building.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Re-entering context selection must never leave a previous dashboard
+      // context active while the user is choosing a different membership/branch.
+      ref.read(activeSchoolContextProvider.notifier).state = null;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final contextAsync = ref.watch(organizationContextProvider);
     return Directionality(
@@ -357,7 +370,7 @@ class _InitialOrganizationSetupState
           Text('الحساب: ${widget.email}'),
           const SizedBox(height: 8),
           const Text(
-            'لا توجد عضوية بعد. إذا كان بريدك مدرجاً في قائمة السماح المحلية، يمكنك إنشاء المؤسسة والفرع الأولين.',
+            'لا توجد عضوية بعد. يمكن إنشاء المؤسسة الأولى فقط إذا كان بريدك مدرجاً ضمن قائمة السماح المعتمدة في قاعدة البيانات. لا يلزم وجود بيانات محلية مسبقة.',
           ),
           const SizedBox(height: 20),
           Form(

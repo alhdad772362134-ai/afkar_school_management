@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../auth/data/auth_repository.dart';
-import '../../../core/network/supabase_config.dart';
 import 'organization_context_screen.dart';
 
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
@@ -19,7 +18,7 @@ class DashboardScreen extends ConsumerWidget {
     if (activeContext == null ||
         !isActiveSchoolContextForUser(
           activeContext,
-          SupabaseConfig.client.auth.currentUser?.id,
+          ref.watch(currentUserIdProvider),
         )) {
       return const _MissingContextScreen();
     }
