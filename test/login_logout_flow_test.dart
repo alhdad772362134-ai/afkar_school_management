@@ -110,10 +110,7 @@ void main() {
       find.byType(TextFormField).at(0),
       'admin@example.test',
     );
-    await tester.enterText(
-      find.byType(TextFormField).at(1),
-      'wrong-password',
-    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'wrong-password');
     await tester.tap(find.text('دخول'));
     await tester.pumpAndSettle();
 
