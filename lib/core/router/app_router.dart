@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/dashboard/presentation/organization_context_screen.dart';
-import '../network/supabase_config.dart';
 
 class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream(Stream<dynamic> stream) {
@@ -40,13 +40,8 @@ String? resolveAuthRedirect({
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
-  Stream<dynamic> authStream;
-  try {
-    authStream = SupabaseConfig.client.auth.onAuthStateChange;
-  } catch (_) {
-    authStream = const Stream.empty();
-  }
-  final authEvents = authStream.asBroadcastStream();
+  final authRepository = ref.watch(authRepositoryProvider);
+  final authEvents = ref.watch(authStateChangesProvider.stream).asBroadcastStream();
   final refreshListenable = GoRouterRefreshStream(authEvents);
   final authSubscription = authEvents.listen((state) {
     if (state.event == AuthChangeEvent.signedIn ||
@@ -58,18 +53,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/',
     refreshListenable: refreshListenable,
     redirect: (context, state) {
-      var isLoggedIn = false;
-      String? userId;
-      try {
-        final client = SupabaseConfig.client;
-        isLoggedIn = client.auth.currentSession != null;
-        userId = client.auth.currentUser?.id;
-      } catch (_) {}
       return resolveAuthRedirect(
-        isLoggedIn: isLoggedIn,
+        isLoggedIn: authRepository.isAuthenticated,
         path: state.uri.path,
         activeContext: ref.read(activeSchoolContextProvider),
-        userId: userId,
+        userId: authRepository.currentUserId,
       );
     },
     routes: [
