@@ -17,6 +17,12 @@ class _FakeAuthRepository implements AuthRepository {
   Object? signInError;
 
   @override
+  User? get currentUser => null;
+
+  @override
+  Session? get currentSession => null;
+
+  @override
   Future<void> signInWithEmail({
     required String email,
     required String password,
@@ -58,8 +64,14 @@ void main() {
       ),
     );
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'admin@example.test');
-    await tester.enterText(find.byType(TextFormField).at(1), 'correct-password');
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'admin@example.test',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'correct-password',
+    );
     await tester.tap(find.text('دخول'));
     await tester.pumpAndSettle();
 
@@ -93,8 +105,14 @@ void main() {
       ),
     );
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'admin@example.test');
-    await tester.enterText(find.byType(TextFormField).at(1), 'wrong-password');
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'admin@example.test',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'wrong-password',
+    );
     await tester.tap(find.text('دخول'));
     await tester.pumpAndSettle();
 

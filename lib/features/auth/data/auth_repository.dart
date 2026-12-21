@@ -20,6 +20,9 @@ final currentUserIdProvider = Provider<String?>((ref) {
 });
 
 abstract interface class AuthRepository {
+  User? get currentUser;
+  Session? get currentSession;
+
   Future<void> signInWithEmail({
     required String email,
     required String password,
@@ -32,6 +35,12 @@ class SupabaseAuthRepository implements AuthRepository {
   SupabaseAuthRepository(this._client);
 
   final SupabaseClient _client;
+
+  @override
+  User? get currentUser => _client.auth.currentUser;
+
+  @override
+  Session? get currentSession => _client.auth.currentSession;
 
   @override
   Future<void> signInWithEmail({
