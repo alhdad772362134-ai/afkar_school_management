@@ -5,11 +5,7 @@ import 'package:afkar_school_management/features/dashboard/presentation/dashboar
 import 'package:afkar_school_management/features/dashboard/presentation/organization_context_screen.dart';
 
 void main() {
-  const branch = OrganizationBranch(
-    id: 'branch-1',
-    name: 'Main',
-    code: 'MAIN',
-  );
+  const branch = OrganizationBranch(id: 'branch-1', name: 'Main', code: 'MAIN');
   const membership = MembershipContext(
     membershipId: 'membership-1',
     organizationId: 'organization-1',
@@ -19,11 +15,7 @@ void main() {
     roleName: 'Teacher',
     branches: [branch],
     permissions: [
-      {
-        'code': 'students.view',
-        'name': 'View students',
-        'module': 'students',
-      },
+      {'code': 'students.view', 'name': 'View students', 'module': 'students'},
     ],
   );
   const current = ActiveSchoolContext(
@@ -41,11 +33,7 @@ void main() {
       branchId: null,
       roleName: 'Administrator',
       branches: [
-        OrganizationBranch(
-          id: 'branch-1',
-          name: 'Main branch',
-          code: 'MAIN',
-        ),
+        OrganizationBranch(id: 'branch-1', name: 'Main branch', code: 'MAIN'),
       ],
       permissions: [
         {

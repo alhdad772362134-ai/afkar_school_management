@@ -122,8 +122,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       // can confirm the active membership and branch again.
       setState(() {
         _isVerifying = false;
-        _verificationError =
-            'تعذر التحقق من صلاحية العضوية والفرع. تحقق من الاتصال ثم أعد المحاولة.';
+        _verificationError = 'تعذر التحقق من صلاحية العضوية والفرع. تحقق من الاتصال ثم أعد المحاولة.';
       });
     } finally {
       _verificationInProgress = false;
