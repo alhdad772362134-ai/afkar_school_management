@@ -152,7 +152,10 @@ void main() {
     final harness = await _mountDashboard(tester);
 
     expect(harness.repository.revalidationCalls, 1);
-    expect(find.text('جارٍ التحقق من صلاحية العضوية والفرع...'), findsOneWidget);
+    expect(
+      find.text('جارٍ التحقق من صلاحية العضوية والفرع...'),
+      findsOneWidget,
+    );
     expect(find.text('Lifecycle School'), findsNothing);
 
     await harness.complete(0, _membership);
@@ -224,26 +227,30 @@ void main() {
     expect(find.text('Lifecycle School'), findsNothing);
   });
 
-  testWidgets('returns to context selection when the selected branch vanishes', (
-    tester,
-  ) async {
-    final harness = await _mountDashboard(tester);
-    const membershipWithoutSelectedBranch = MembershipContext(
-      membershipId: 'membership-1',
-      organizationId: 'organization-1',
-      organizationName: 'Lifecycle School',
-      organizationCode: 'LIFE',
-      branchId: 'branch-1',
-      roleName: 'Administrator',
-      branches: [],
-      permissions: [],
-    );
+  testWidgets(
+    'returns to context selection when the selected branch vanishes',
+    (tester) async {
+      final harness = await _mountDashboard(tester);
+      const membershipWithoutSelectedBranch = MembershipContext(
+        membershipId: 'membership-1',
+        organizationId: 'organization-1',
+        organizationName: 'Lifecycle School',
+        organizationCode: 'LIFE',
+        branchId: 'branch-1',
+        roleName: 'Administrator',
+        branches: [],
+        permissions: [],
+      );
 
-    await harness.complete(0, membershipWithoutSelectedBranch);
-    await tester.pumpAndSettle();
+      await harness.complete(0, membershipWithoutSelectedBranch);
+      await tester.pumpAndSettle();
 
-    expect(harness.router.routeInformationProvider.value.uri.path, '/context');
-    expect(find.text('تهيئة المؤسسة الأولى'), findsOneWidget);
-    expect(find.text('Lifecycle School'), findsNothing);
-  });
+      expect(
+        harness.router.routeInformationProvider.value.uri.path,
+        '/context',
+      );
+      expect(find.text('تهيئة المؤسسة الأولى'), findsOneWidget);
+      expect(find.text('Lifecycle School'), findsNothing);
+    },
+  );
 }
