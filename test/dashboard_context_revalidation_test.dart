@@ -89,16 +89,17 @@ void main() {
   test(
     'accepts a response only while the same user and context remain active',
     () {
-    expect(
-      isSameActiveSchoolContextSnapshot(
-        expected: current,
-        actual: current,
-        expectedUserId: 'user-a',
-        actualUserId: 'user-a',
-      ),
-      isTrue,
-    );
-  });
+      expect(
+        isSameActiveSchoolContextSnapshot(
+          expected: current,
+          actual: current,
+          expectedUserId: 'user-a',
+          actualUserId: 'user-a',
+        ),
+        isTrue,
+      );
+    },
+  );
 
   test('rejects a stale response after the active user changes', () {
     const otherUserContext = ActiveSchoolContext(
@@ -163,6 +164,5 @@ void main() {
       ),
       isFalse,
     );
-    },
-  );
+  });
 }
