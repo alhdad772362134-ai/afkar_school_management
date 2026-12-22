@@ -48,10 +48,57 @@ class _FakeAuthRepository implements AuthRepository {
   }
 }
 
+
+const _testBranch = OrganizationBranch(
+  id: 'branch-1',
+  name: 'Main branch',
+  code: 'MAIN',
+);
+const _testMembership = MembershipContext(
+  membershipId: 'membership-1',
+  organizationId: 'organization-1',
+  organizationName: 'Test School',
+  organizationCode: 'TEST',
+  branchId: 'branch-1',
+  roleName: 'Administrator',
+  branches: [_testBranch],
+  permissions: [],
+);
+
+class _FakeOrganizationContextRepository
+    implements OrganizationContextRepository {
+  @override
+  Future<OrganizationContextData> loadCurrentUserContext() async =>
+      const OrganizationContextData(
+        fullName: 'Test User',
+        email: 'test@example.test',
+        memberships: [_testMembership],
+        hasActiveMemberships: true,
+      );
+
+  @override
+  Future<MembershipContext?> revalidateMembership({
+    required String membershipId,
+    required String branchId,
+  }) async {
+    if (membershipId != _testMembership.membershipId ||
+        branchId != _testBranch.id) {
+      return null;
+    }
+    return _testMembership;
+  }
+
+  @override
+  Future<void> signOut() async {}
+}
+
 ProviderContainer _containerFor(_FakeAuthRepository auth) {
   return ProviderContainer(
     overrides: [
       authRepositoryProvider.overrideWithValue(auth),
+      organizationContextRepositoryProvider.overrideWithValue(
+        _FakeOrganizationContextRepository(),
+      ),
       authStateChangesProvider.overrideWith(
         (ref) => const Stream<AuthState>.empty(),
       ),
