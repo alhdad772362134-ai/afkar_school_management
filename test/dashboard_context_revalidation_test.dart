@@ -85,4 +85,82 @@ void main() {
 
     expect(reconcileActiveSchoolContext(current, otherMembership), isNull);
   });
+
+  test('accepts a response only while the same user and context remain active', () {
+    expect(
+      isSameActiveSchoolContextSnapshot(
+        expected: current,
+        actual: current,
+        expectedUserId: 'user-a',
+        actualUserId: 'user-a',
+      ),
+      isTrue,
+    );
+  });
+
+  test('rejects a stale response after the active user changes', () {
+    const otherUserContext = ActiveSchoolContext(
+      userId: 'user-b',
+      membership: membership,
+      branch: branch,
+    );
+
+    expect(
+      isSameActiveSchoolContextSnapshot(
+        expected: current,
+        actual: otherUserContext,
+        expectedUserId: 'user-a',
+        actualUserId: 'user-b',
+      ),
+      isFalse,
+    );
+  });
+
+  test('rejects a stale response after membership or branch changes', () {
+    const otherMembership = MembershipContext(
+      membershipId: 'membership-2',
+      organizationId: 'organization-1',
+      organizationName: 'School',
+      organizationCode: 'SCH',
+      branchId: null,
+      roleName: 'Teacher',
+      branches: [branch],
+      permissions: [],
+    );
+    const changedMembershipContext = ActiveSchoolContext(
+      userId: 'user-a',
+      membership: otherMembership,
+      branch: branch,
+    );
+    const otherBranch = OrganizationBranch(
+      id: 'branch-2',
+      name: 'Secondary',
+      code: 'SEC',
+    );
+    const changedBranchContext = ActiveSchoolContext(
+      userId: 'user-a',
+      membership: membership,
+      branch: otherBranch,
+    );
+
+    expect(
+      isSameActiveSchoolContextSnapshot(
+        expected: current,
+        actual: changedMembershipContext,
+        expectedUserId: 'user-a',
+        actualUserId: 'user-a',
+      ),
+      isFalse,
+    );
+    expect(
+      isSameActiveSchoolContextSnapshot(
+        expected: current,
+        actual: changedBranchContext,
+        expectedUserId: 'user-a',
+        actualUserId: 'user-a',
+      ),
+      isFalse,
+    );
+  });
+
 }
