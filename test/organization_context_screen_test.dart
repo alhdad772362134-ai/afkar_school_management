@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:afkar_school_management/features/auth/data/auth_repository.dart';
 import 'package:afkar_school_management/features/dashboard/data/organization_context_repository.dart';
 import 'package:afkar_school_management/features/dashboard/presentation/organization_context_screen.dart';
 
@@ -23,6 +24,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            currentUserIdProvider.overrideWith((ref) => 'user-a'),
             organizationContextProvider.overrideWith((ref) async => data),
           ],
           child: const MaterialApp(home: OrganizationContextScreen()),
@@ -67,6 +69,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            currentUserIdProvider.overrideWith((ref) => 'user-a'),
             organizationContextProvider.overrideWith((ref) async => data),
           ],
           child: const MaterialApp(home: OrganizationContextScreen()),
@@ -93,4 +96,70 @@ void main() {
       expect(enabledDashboard.onPressed, isNotNull);
     },
   );
+
+  testWidgets('switching memberships applies the membership branch scope', (
+    tester,
+  ) async {
+    const allBranches = [
+      OrganizationBranch(id: 'branch-a', name: 'فرع أ', code: 'A'),
+      OrganizationBranch(id: 'branch-b', name: 'فرع ب', code: 'B'),
+    ];
+    const scopedBranch = OrganizationBranch(
+      id: 'branch-c',
+      name: 'فرع ج',
+      code: 'C',
+    );
+    const allBranchesMembership = MembershipContext(
+      membershipId: 'membership-a',
+      organizationId: 'organization-a',
+      organizationName: 'المؤسسة الأولى',
+      organizationCode: 'ORG-A',
+      branchId: null,
+      roleName: 'مدير',
+      branches: allBranches,
+      permissions: [],
+    );
+    const scopedMembership = MembershipContext(
+      membershipId: 'membership-b',
+      organizationId: 'organization-b',
+      organizationName: 'المؤسسة الثانية',
+      organizationCode: 'ORG-B',
+      branchId: 'branch-c',
+      roleName: 'مدير فرع',
+      branches: [scopedBranch],
+      permissions: [],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUserIdProvider.overrideWith((ref) => 'user-a'),
+          organizationContextProvider.overrideWith(
+            (ref) async => const OrganizationContextData(
+              fullName: 'Test User',
+              email: 'test@example.test',
+              memberships: [allBranchesMembership, scopedMembership],
+              hasActiveMemberships: true,
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: OrganizationContextScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final membershipDropdown = find
+        .byType(DropdownButtonFormField<String>)
+        .at(0);
+    await tester.tap(membershipDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المؤسسة الثانية — مدير فرع').last);
+    await tester.pumpAndSettle();
+
+    final branchDropdown = tester.widget<DropdownButtonFormField<String>>(
+      find.byType(DropdownButtonFormField<String>).at(1),
+    );
+    expect(branchDropdown.initialValue, 'branch-c');
+    expect(find.text('فرع ج (C)'), findsOneWidget);
+  });
 }

@@ -13,17 +13,19 @@ final authStateChangesProvider = StreamProvider<AuthState>((ref) {
 
 final currentUserProvider = Provider<User?>((ref) {
   ref.watch(authStateChangesProvider);
-  return SupabaseConfig.client.auth.currentUser;
+  return ref.watch(authRepositoryProvider).currentUser;
 });
 
 final currentUserIdProvider = Provider<String?>((ref) {
   ref.watch(authStateChangesProvider);
-  return SupabaseConfig.client.auth.currentUser?.id;
+  return ref.watch(authRepositoryProvider).currentUserId;
 });
 
 abstract interface class AuthRepository {
   User? get currentUser;
   Session? get currentSession;
+  bool get isAuthenticated;
+  String? get currentUserId;
 
   Future<void> signInWithEmail({
     required String email,
@@ -43,6 +45,12 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Session? get currentSession => _client.auth.currentSession;
+
+  @override
+  bool get isAuthenticated => currentSession != null;
+
+  @override
+  String? get currentUserId => currentUser?.id;
 
   @override
   Future<void> signInWithEmail({

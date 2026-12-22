@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../data/organization_context_repository.dart';
+import '../../auth/data/auth_repository.dart';
 import '../../../core/network/supabase_config.dart';
 
 final organizationContextRepositoryProvider =
@@ -65,6 +66,7 @@ class _OrganizationContextScreenState
   @override
   Widget build(BuildContext context) {
     final contextAsync = ref.watch(organizationContextProvider);
+    final currentUserId = ref.watch(currentUserIdProvider);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -220,7 +222,8 @@ class _OrganizationContextScreenState
                     ),
                     const SizedBox(height: 20),
                     FilledButton.icon(
-                      onPressed: selectedBranchId == null
+                      onPressed:
+                          selectedBranchId == null || currentUserId == null
                           ? null
                           : () {
                               final branch = branches.firstWhere(
@@ -229,8 +232,7 @@ class _OrganizationContextScreenState
                               ref
                                   .read(activeSchoolContextProvider.notifier)
                                   .state = ActiveSchoolContext(
-                                userId:
-                                    SupabaseConfig.client.auth.currentUser!.id,
+                                userId: currentUserId,
                                 membership: selectedMembership,
                                 branch: branch,
                               );
