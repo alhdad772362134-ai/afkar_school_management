@@ -37,6 +37,22 @@ ActiveSchoolContext? reconcileActiveSchoolContext(
   );
 }
 
+/// Returns whether an asynchronous verification still belongs to the active
+/// user, membership, and branch after its request has completed.
+bool isSameActiveSchoolContextSnapshot({
+  required ActiveSchoolContext expected,
+  required ActiveSchoolContext? actual,
+  required String? expectedUserId,
+  required String? actualUserId,
+}) =>
+    actual != null &&
+    expectedUserId != null &&
+    expectedUserId == actualUserId &&
+    expected.userId == expectedUserId &&
+    actual.userId == actualUserId &&
+    expected.membership.membershipId == actual.membership.membershipId &&
+    expected.branch.id == actual.branch.id;
+
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
@@ -50,6 +66,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   Timer? _revalidationTimer;
   bool _isVerifying = true;
   bool _verificationInProgress = false;
+  bool _revalidationRequested = false;
   String? _verificationError;
 
   @override
@@ -78,7 +95,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   }
 
   Future<void> _verifyActiveContext() async {
-    if (!mounted || _verificationInProgress) return;
+    if (!mounted) return;
+    if (_verificationInProgress) {
+      _revalidationRequested = true;
+      return;
+    }
     final current = ref.read(activeSchoolContextProvider);
     final userId = ref.read(currentUserIdProvider);
     if (current == null || userId == null || current.userId != userId) {
@@ -102,6 +123,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             branchId: current.branch.id,
           );
       if (!mounted) return;
+      final latestContext = ref.read(activeSchoolContextProvider);
+      final latestUserId = ref.read(currentUserIdProvider);
+      if (!isSameActiveSchoolContextSnapshot(
+        expected: current,
+        actual: latestContext,
+        expectedUserId: userId,
+        actualUserId: latestUserId,
+      )) {
+        // A different user or context became active while the request was in
+        // flight. Never apply a response to a newer session.
+        _revalidationRequested = true;
+        return;
+      }
       final refreshed = reconcileActiveSchoolContext(
         current,
         refreshedMembership,
@@ -118,6 +152,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       });
     } catch (_) {
       if (!mounted) return;
+      final latestContext = ref.read(activeSchoolContextProvider);
+      final latestUserId = ref.read(currentUserIdProvider);
+      if (!isSameActiveSchoolContextSnapshot(
+        expected: current,
+        actual: latestContext,
+        expectedUserId: userId,
+        actualUserId: latestUserId,
+      )) {
+        _revalidationRequested = true;
+        return;
+      }
       // Fail closed: do not display protected dashboard data until the server
       // can confirm the active membership and branch again.
       setState(() {
@@ -126,6 +171,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       });
     } finally {
       _verificationInProgress = false;
+      if (_revalidationRequested && mounted) {
+        _revalidationRequested = false;
+        unawaited(_verifyActiveContext());
+      }
     }
   }
 
