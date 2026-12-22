@@ -187,7 +187,6 @@ class OrganizationContextRepository {
     );
   }
 
-
   /// Re-fetches the selected membership through the current user's RLS scope.
   /// A missing membership, inactive organization, or inactive/unavailable
   /// branch returns null. Role and permission changes are returned fresh.
