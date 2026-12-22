@@ -187,5 +187,24 @@ class OrganizationContextRepository {
     );
   }
 
+
+  /// Re-fetches the selected membership through the current user's RLS scope.
+  /// A missing membership, inactive organization, or inactive/unavailable
+  /// branch returns null. Role and permission changes are returned fresh.
+  Future<MembershipContext?> revalidateMembership({
+    required String membershipId,
+    required String branchId,
+  }) async {
+    final data = await loadCurrentUserContext();
+    for (final membership in data.memberships) {
+      if (membership.membershipId != membershipId) continue;
+      if (!membership.branches.any((branch) => branch.id == branchId)) {
+        return null;
+      }
+      return membership;
+    }
+    return null;
+  }
+
   Future<void> signOut() => _client.auth.signOut();
 }
