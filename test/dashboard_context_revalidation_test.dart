@@ -86,7 +86,9 @@ void main() {
     expect(reconcileActiveSchoolContext(current, otherMembership), isNull);
   });
 
-  test('accepts a response only while the same user and context remain active', () {
+  test(
+    'accepts a response only while the same user and context remain active',
+    () {
     expect(
       isSameActiveSchoolContextSnapshot(
         expected: current,
@@ -161,6 +163,6 @@ void main() {
       ),
       isFalse,
     );
-  });
-
+    },
+  );
 }
