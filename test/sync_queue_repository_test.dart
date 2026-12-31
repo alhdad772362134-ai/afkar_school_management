@@ -69,6 +69,50 @@ void main() {
     expect(await repository.claimPending(), isEmpty);
   });
 
+  test('startup recovery restores abandoned claims without changing identity or retries', () async {
+    await enqueue('q-syncing');
+    await enqueue('q-completed');
+    await enqueue('q-failed');
+
+    final initialClaims = await repository.claimPending(limit: 3);
+    expect(initialClaims, hasLength(3));
+
+    await repository.markCompleted('q-completed');
+    await repository.markFailed('q-failed', 'permanent for this test');
+
+    final before = await (database.select(database.syncQueueTable)
+          ..where((row) => row.id.equals('q-syncing')))
+        .getSingle();
+
+    final recovered = await repository.recoverAbandonedClaims();
+
+    final after = await (database.select(database.syncQueueTable)
+          ..where((row) => row.id.equals('q-syncing')))
+        .getSingle();
+
+    expect(recovered, 1);
+    expect(after.status, 'PENDING');
+    expect(after.id, before.id);
+    expect(after.targetTable, before.targetTable);
+    expect(after.recordId, before.recordId);
+    expect(after.operation, before.operation);
+    expect(after.payload, before.payload);
+    expect(after.createdAt, before.createdAt);
+    expect(after.retryCount, before.retryCount);
+    expect(after.maxRetries, before.maxRetries);
+    expect(after.errorMessage, contains('previous process stopped'));
+
+    expect(await repository.countByStatus('COMPLETED'), 1);
+    expect(await repository.countByStatus('FAILED'), 1);
+  });
+
+  test('recovery is a no-op when no abandoned claims exist', () async {
+    await enqueue('q-pending');
+
+    expect(await repository.recoverAbandonedClaims(), 0);
+    expect(await repository.countByStatus('PENDING'), 1);
+  });
+
   test('rejects invalid claim batch size', () async {
     expect(() => repository.claimPending(limit: 0), throwsArgumentError);
     expect(() => repository.claimPending(limit: 101), throwsArgumentError);
