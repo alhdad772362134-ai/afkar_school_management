@@ -72,7 +72,7 @@ void main() {
   test('startup recovery restores abandoned claims without changing identity or retries', () async {
     await enqueue('q-syncing');
     await enqueue('q-completed');
-    await enqueue('q-failed');
+    await enqueue('q-failed', maxRetries: 1);
 
     final initialClaims = await repository.claimPending(limit: 3);
     expect(initialClaims, hasLength(3));
