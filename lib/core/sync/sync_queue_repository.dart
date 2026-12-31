@@ -21,16 +21,16 @@ class SyncQueueRepository {
   /// are preserved so a replay uses the same idempotency key.
   Future<int> recoverAbandonedClaims() {
     return _database.transaction(() {
-      return (_database.update(_database.syncQueueTable)
-            ..where((row) => row.status.equals('SYNCING')))
-          .write(
-            const SyncQueueTableCompanion(
-              status: Value('PENDING'),
-              errorMessage: Value(
-                'Recovered abandoned claim after the previous process stopped.',
-              ),
-            ),
-          );
+      return (_database.update(
+        _database.syncQueueTable,
+      )..where((row) => row.status.equals('SYNCING'))).write(
+        const SyncQueueTableCompanion(
+          status: Value('PENDING'),
+          errorMessage: Value(
+            'Recovered abandoned claim after the previous process stopped.',
+          ),
+        ),
+      );
     });
   }
 

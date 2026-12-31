@@ -80,15 +80,15 @@ void main() {
     await repository.markCompleted('q-completed');
     await repository.markFailed('q-failed', 'permanent for this test');
 
-    final before = await (database.select(database.syncQueueTable)
-          ..where((row) => row.id.equals('q-syncing')))
-        .getSingle();
+    final before = await (database.select(
+      database.syncQueueTable,
+    )..where((row) => row.id.equals('q-syncing'))).getSingle();
 
     final recovered = await repository.recoverAbandonedClaims();
 
-    final after = await (database.select(database.syncQueueTable)
-          ..where((row) => row.id.equals('q-syncing')))
-        .getSingle();
+    final after = await (database.select(
+      database.syncQueueTable,
+    )..where((row) => row.id.equals('q-syncing'))).getSingle();
 
     expect(recovered, 1);
     expect(after.status, 'PENDING');
