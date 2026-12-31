@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -39,17 +40,19 @@ void main() {
   });
 
   Future<void> enqueue(String id, {int maxRetries = 2}) async {
-    await database.into(database.syncQueueTable).insert(
-      SyncQueueTableCompanion.insert(
-        id: id,
-        targetTable: 'local_organizations',
-        recordId: 'record-$id',
-        operation: 'INSERT',
-        payload: '{"id":"record-$id"}',
-        maxRetries: Value(maxRetries),
-        createdAt: Value(DateTime.utc(2026, 1, 1)),
-      ),
-    );
+    await database
+        .into(database.syncQueueTable)
+        .insert(
+          SyncQueueTableCompanion.insert(
+            id: id,
+            targetTable: 'local_organizations',
+            recordId: 'record-$id',
+            operation: 'INSERT',
+            payload: '{"id":"record-$id"}',
+            maxRetries: Value(maxRetries),
+            createdAt: Value(DateTime.utc(2026, 1, 1)),
+          ),
+        );
   }
 
   test('requires initialization before processing', () async {
@@ -83,8 +86,9 @@ void main() {
     expect(await queue.countByStatus('PENDING'), 1);
     expect(await queue.countByStatus('COMPLETED'), 1);
 
-    final failedAttempt = await (database.select(database.syncQueueTable)
-      ..where((row) => row.id.equals('q-fail'))).getSingle();
+    final failedAttempt = await (database.select(
+      database.syncQueueTable,
+    )..where((row) => row.id.equals('q-fail'))).getSingle();
     expect(failedAttempt.retryCount, 1);
     expect(failedAttempt.errorMessage, contains('simulated remote failure'));
   });
@@ -108,11 +112,7 @@ void main() {
   test('respects configured batch size', () async {
     await enqueue('q-1');
     await enqueue('q-2');
-    final worker = SyncWorker(
-      queue: queue,
-      adapter: adapter,
-      batchSize: 1,
-    );
+    final worker = SyncWorker(queue: queue, adapter: adapter, batchSize: 1);
     await worker.initialize();
 
     expect(await worker.syncPending(), 1);
