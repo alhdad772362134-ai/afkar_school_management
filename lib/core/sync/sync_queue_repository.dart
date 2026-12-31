@@ -12,6 +12,28 @@ class SyncQueueRepository {
 
   final AppDatabase _database;
 
+  /// Recovers claims abandoned when the previous application process stopped.
+  ///
+  /// This must run exactly once during startup, after opening/migrating the
+  /// database and before creating the single sync worker. It is not a lease
+  /// mechanism and must never run while a worker may still be processing items.
+  /// The original queue ID, payload, operation, creation time, and retry count
+  /// are preserved so a replay uses the same idempotency key.
+  Future<int> recoverAbandonedClaims() {
+    return _database.transaction(() {
+      return (_database.update(
+        _database.syncQueueTable,
+      )..where((row) => row.status.equals('SYNCING'))).write(
+        const SyncQueueTableCompanion(
+          status: Value('PENDING'),
+          errorMessage: Value(
+            'Recovered abandoned claim after the previous process stopped.',
+          ),
+        ),
+      );
+    });
+  }
+
   /// Atomically claims the oldest pending items so two local workers do not
   /// process the same queue entries at the same time.
   Future<List<SyncQueueTableData>> claimPending({int limit = 20}) async {
