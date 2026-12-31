@@ -17,11 +17,10 @@ abstract interface class RemoteSyncAdapter {
 /// application lifecycle/scheduling can be wired separately.
 class SyncWorker {
   SyncWorker({
-    required SyncQueueRepository queue,
-    required RemoteSyncAdapter adapter,
+    required this.queue,
+    required this.adapter,
     this.batchSize = 20,
-  }) : _queue = queue,
-       _adapter = adapter {
+  }) {
     if (batchSize < 1 || batchSize > 100) {
       throw ArgumentError.value(
         batchSize,
@@ -31,8 +30,8 @@ class SyncWorker {
     }
   }
 
-  final SyncQueueRepository _queue;
-  final RemoteSyncAdapter _adapter;
+  final SyncQueueRepository queue;
+  final RemoteSyncAdapter adapter;
   final int batchSize;
 
   bool _initialized = false;
@@ -42,7 +41,7 @@ class SyncWorker {
   /// before any worker starts processing this database.
   Future<int> initialize() async {
     if (_initialized) return 0;
-    final recovered = await _queue.recoverAbandonedClaims();
+    final recovered = await queue.recoverAbandonedClaims();
     _initialized = true;
     return recovered;
   }
@@ -64,7 +63,7 @@ class SyncWorker {
 
       for (final item in items) {
         try {
-          await _adapter.apply(item);
+          await adapter.apply(item);
           await _queue.markCompleted(item.id);
           completed++;
         } catch (error) {
