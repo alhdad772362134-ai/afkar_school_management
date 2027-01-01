@@ -86,6 +86,15 @@ void main() {
     await adapter.firstApply.future.timeout(const Duration(seconds: 2));
 
     expect(adapter.appliedIds, ['q-1']);
+
+    // The adapter signals from inside apply(), just before the worker persists
+    // the COMPLETED state. Wait for that persistence instead of asserting in
+    // the small asynchronous gap between the two operations.
+    final completionDeadline = DateTime.now().add(const Duration(seconds: 2));
+    while (await queue.countByStatus('COMPLETED') == 0 &&
+        DateTime.now().isBefore(completionDeadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
     expect(await queue.countByStatus('COMPLETED'), 1);
 
     await coordinator.dispose();
