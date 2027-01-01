@@ -9,9 +9,7 @@ import 'package:afkar_school_management/core/sync/sync_queue_repository.dart';
 import 'package:afkar_school_management/core/sync/sync_worker.dart';
 
 class _FakeConnectivity implements SyncConnectivity {
-  _FakeConnectivity({this.initialOnline = false});
-
-  bool initialOnline;
+  final bool initialOnline = false;
   final StreamController<bool> _changes = StreamController<bool>.broadcast();
 
   @override
