@@ -1,7 +1,6 @@
-import 'package:drift/drift.dart';
-
 import 'dart:async';
 
+import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:afkar_school_management/core/database/app_database.dart';
 import 'package:afkar_school_management/core/sync/sync_queue_repository.dart';
@@ -11,6 +10,7 @@ class _FakeRemoteSyncAdapter implements RemoteSyncAdapter {
   final List<String> appliedIds = [];
   final Set<String> failingIds = {};
   Completer<void>? gate;
+  Future<void> Function(SyncQueueTableData operation)? afterApply;
 
   @override
   Future<void> apply(SyncQueueTableData operation) async {
@@ -19,6 +19,7 @@ class _FakeRemoteSyncAdapter implements RemoteSyncAdapter {
     if (failingIds.contains(operation.id)) {
       throw StateError('simulated remote failure');
     }
+    await afterApply?.call(operation);
   }
 }
 
@@ -92,6 +93,41 @@ void main() {
     expect(failedAttempt.retryCount, 1);
     expect(failedAttempt.errorMessage, contains('simulated remote failure'));
   });
+
+  test(
+    'completion persistence failure is not recorded as a remote failure '
+    'and later items still process',
+    () async {
+      await enqueue('q-persist-fail');
+      await enqueue('q-ok');
+      adapter.afterApply = (operation) async {
+        if (operation.id == 'q-persist-fail') {
+          // Simulate another state transition between remote success and the
+          // worker persisting COMPLETED, causing markCompleted to reject it.
+          await (database.update(database.syncQueueTable)
+                ..where((row) => row.id.equals(operation.id)))
+              .write(const SyncQueueTableCompanion(status: Value('PENDING')));
+        }
+      };
+      final worker = SyncWorker(queue: queue, adapter: adapter);
+      await worker.initialize();
+
+      await expectLater(worker.syncPending(), throwsStateError);
+
+      final first = await (database.select(
+        database.syncQueueTable,
+      )..where((row) => row.id.equals('q-persist-fail'))).getSingle();
+      expect(first.status, 'PENDING');
+      expect(first.retryCount, 0);
+      expect(first.errorMessage, isNull);
+
+      final second = await (database.select(
+        database.syncQueueTable,
+      )..where((row) => row.id.equals('q-ok'))).getSingle();
+      expect(second.status, 'COMPLETED');
+      expect(second.retryCount, 0);
+    },
+  );
 
   test('does not overlap concurrent batch runs', () async {
     await enqueue('q-1');
