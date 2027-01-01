@@ -56,10 +56,10 @@ void main() {
         );
   }
 
-  test('requires initialization before processing', () async {
+  test('requires initialization before processing', () {
     final worker = SyncWorker(queue: queue, adapter: adapter);
 
-    await expectLater(worker.syncPending(), throwsStateError);
+    expect(() => worker.syncPending(), throwsStateError);
   });
 
   test('initializes once and processes pending items to completion', () async {
@@ -134,11 +134,12 @@ void main() {
 
     final firstRun = worker.syncPending();
     await Future<void>.delayed(Duration.zero);
-    expect(await worker.syncPending(), 0);
+    final overlappingRun = worker.syncPending();
     expect(adapter.appliedIds, ['q-1']);
 
     adapter.gate!.complete();
     expect(await firstRun, 1);
+    expect(await overlappingRun, 1);
     expect(await queue.countByStatus('COMPLETED'), 1);
   });
 
@@ -148,9 +149,58 @@ void main() {
     final worker = SyncWorker(queue: queue, adapter: adapter, batchSize: 1);
     await worker.initialize();
 
-    expect(await worker.syncPending(), 1);
-    expect(await queue.countByStatus('PENDING'), 1);
+    expect(await worker.syncPending(), 2);
+    expect(await queue.countByStatus('PENDING'), 0);
+    expect(await queue.countByStatus('COMPLETED'), 2);
   });
+
+  test('drains successive full batches until the queue is empty', () async {
+    for (var i = 1; i <= 5; i++) {
+      await enqueue('q-$i');
+    }
+    final worker = SyncWorker(queue: queue, adapter: adapter, batchSize: 2);
+    await worker.initialize();
+
+    expect(await worker.syncPending(), 5);
+    expect(adapter.appliedIds, ['q-1', 'q-2', 'q-3', 'q-4', 'q-5']);
+    expect(await queue.countByStatus('COMPLETED'), 5);
+    expect(await queue.countByStatus('PENDING'), 0);
+  });
+
+  test('coalesced trigger is not lost while a batch is running', () async {
+    await enqueue('q-1');
+    adapter.gate = Completer<void>();
+    final worker = SyncWorker(queue: queue, adapter: adapter, batchSize: 1);
+    await worker.initialize();
+
+    final firstRun = worker.syncPending();
+    await Future<void>.delayed(Duration.zero);
+    final overlappingRun = worker.syncPending();
+    expect(identical(firstRun, overlappingRun), isFalse);
+
+    await enqueue('q-2');
+    adapter.gate!.complete();
+
+    expect(await firstRun, 2);
+    expect(await overlappingRun, 2);
+    expect(adapter.appliedIds, ['q-1', 'q-2']);
+    expect(await queue.countByStatus('COMPLETED'), 2);
+  });
+
+  test(
+    'stops after a failed batch instead of retrying in a tight loop',
+    () async {
+      await enqueue('q-fail');
+      await enqueue('q-later');
+      adapter.failingIds.add('q-fail');
+      final worker = SyncWorker(queue: queue, adapter: adapter, batchSize: 1);
+      await worker.initialize();
+
+      expect(await worker.syncPending(), 0);
+      expect(adapter.appliedIds, ['q-fail']);
+      expect(await queue.countByStatus('PENDING'), 2);
+    },
+  );
 
   test('rejects invalid batch size', () {
     expect(
