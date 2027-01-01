@@ -80,10 +80,7 @@ class RemoteOperationEnvelope {
 }
 
 class RemoteApplyResult {
-  const RemoteApplyResult({
-    required this.disposition,
-    this.serverReceipt,
-  });
+  const RemoteApplyResult({required this.disposition, this.serverReceipt});
 
   final RemoteApplyDisposition disposition;
 

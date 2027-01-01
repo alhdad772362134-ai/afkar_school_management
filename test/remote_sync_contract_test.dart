@@ -95,15 +95,18 @@ void main() {
   });
 
   group('RemoteOperationAdapter contract', () {
-    test('duplicate delivery returns alreadyApplied without repeating effect', () async {
-      final adapter = _ContractFakeAdapter();
-      final first = await adapter.apply(_operation());
-      final replay = await adapter.apply(_operation());
+    test(
+      'duplicate delivery returns alreadyApplied without repeating effect',
+      () async {
+        final adapter = _ContractFakeAdapter();
+        final first = await adapter.apply(_operation());
+        final replay = await adapter.apply(_operation());
 
-      expect(first.disposition, RemoteApplyDisposition.applied);
-      expect(replay.disposition, RemoteApplyDisposition.alreadyApplied);
-      expect(adapter.sideEffectCount, 1);
-    });
+        expect(first.disposition, RemoteApplyDisposition.applied);
+        expect(replay.disposition, RemoteApplyDisposition.alreadyApplied);
+        expect(adapter.sideEffectCount, 1);
+      },
+    );
 
     test('same key with different payload is a conflict', () async {
       final adapter = _ContractFakeAdapter();
@@ -125,9 +128,7 @@ void main() {
     test('tenant is part of the deduplication namespace', () async {
       final adapter = _ContractFakeAdapter();
       await adapter.apply(_operation(tenantId: 'tenant-a'));
-      final otherTenant = await adapter.apply(
-        _operation(tenantId: 'tenant-b'),
-      );
+      final otherTenant = await adapter.apply(_operation(tenantId: 'tenant-b'));
 
       expect(otherTenant.disposition, RemoteApplyDisposition.applied);
       expect(adapter.sideEffectCount, 2);
