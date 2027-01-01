@@ -57,13 +57,20 @@ class SyncLifecycleCoordinator with WidgetsBindingObserver {
   bool _ready = false;
   bool _isOnline = false;
   bool _isResumed = true;
+  bool _receivedConnectivityEvent = false;
   bool _disposed = false;
 
   Future<void> start() => _startFuture ??= _start();
 
   Future<void> _start() async {
     WidgetsBinding.instance.addObserver(this);
-    await worker.initialize();
+    try {
+      await worker.initialize();
+    } catch (error, stackTrace) {
+      _reportError(error, stackTrace);
+      WidgetsBinding.instance.removeObserver(this);
+      return;
+    }
 
     _connectivitySubscription = connectivity.onConnectivityChanged.listen(
       _handleConnectivityChange,
@@ -74,7 +81,8 @@ class SyncLifecycleCoordinator with WidgetsBindingObserver {
     );
 
     try {
-      _isOnline = await connectivity.isOnline;
+      final initialStatus = await connectivity.isOnline;
+      if (!_receivedConnectivityEvent) _isOnline = initialStatus;
     } catch (error, stackTrace) {
       _isOnline = false;
       _reportError(error, stackTrace);
@@ -87,6 +95,7 @@ class SyncLifecycleCoordinator with WidgetsBindingObserver {
 
   void _handleConnectivityChange(bool isOnline) {
     if (_disposed) return;
+    _receivedConnectivityEvent = true;
     _isOnline = isOnline;
     _requestSyncIfAllowed();
   }
