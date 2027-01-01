@@ -48,8 +48,10 @@ class SyncWorker {
 
   /// Processes one batch. Returns the number of successfully applied items.
   ///
-  /// Remote failures are persisted through the queue retry policy and do not
-  /// prevent later items in the claimed batch from being attempted.
+  /// Adapter failures are recorded using the queue retry policy. Failures
+  /// while persisting an outcome are kept distinct from remote failures:
+  /// they are reported after the rest of the claimed batch has been handled,
+  /// and are never incorrectly converted into another remote retry.
   Future<int> syncPending() async {
     if (!_initialized) {
       throw StateError('SyncWorker.initialize() must be called first.');
@@ -60,17 +62,34 @@ class SyncWorker {
     try {
       final items = await queue.claimPending(limit: batchSize);
       var completed = 0;
+      String? persistenceFailure;
 
       for (final item in items) {
         try {
           await adapter.apply(item);
+        } catch (error) {
+          try {
+            await queue.markFailed(item.id, error.toString());
+          } catch (recordError) {
+            persistenceFailure ??=
+                'Could not record remote failure for ${item.id}: $recordError';
+          }
+          continue;
+        }
+
+        try {
           await queue.markCompleted(item.id);
           completed++;
         } catch (error) {
-          await queue.markFailed(item.id, error.toString());
+          persistenceFailure ??=
+              'Remote operation ${item.id} succeeded, but its queue outcome '
+              'could not be recorded: $error';
         }
       }
 
+      if (persistenceFailure != null) {
+        throw StateError(persistenceFailure);
+      }
       return completed;
     } finally {
       _isRunning = false;
