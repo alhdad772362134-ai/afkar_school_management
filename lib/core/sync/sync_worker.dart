@@ -58,16 +58,16 @@ class SyncWorker {
 
     _isRunning = true;
     try {
-      final items = await _queue.claimPending(limit: batchSize);
+      final items = await queue.claimPending(limit: batchSize);
       var completed = 0;
 
       for (final item in items) {
         try {
           await adapter.apply(item);
-          await _queue.markCompleted(item.id);
+          await queue.markCompleted(item.id);
           completed++;
         } catch (error) {
-          await _queue.markFailed(item.id, error.toString());
+          await queue.markFailed(item.id, error.toString());
         }
       }
 
