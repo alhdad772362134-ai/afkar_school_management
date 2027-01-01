@@ -100,8 +100,7 @@ class RemoteOperationEnvelope {
       }
       keys.sort((a, b) => (a as String).compareTo(b as String));
       return <String, Object?>{
-        for (final key in keys)
-          (key as String): _canonicalize(value[key]),
+        for (final key in keys) (key as String): _canonicalize(value[key]),
       };
     }
     throw ArgumentError(

@@ -95,10 +95,10 @@ void main() {
       ]);
 
       expect(server.sideEffectCount, 1);
-      expect(
-        results.map((result) => result.disposition).toSet(),
-        {RemoteApplyDisposition.applied, RemoteApplyDisposition.alreadyApplied},
-      );
+      expect(results.map((result) => result.disposition).toSet(), {
+        RemoteApplyDisposition.applied,
+        RemoteApplyDisposition.alreadyApplied,
+      });
       expect(
         results.where(
           (result) =>
@@ -108,27 +108,30 @@ void main() {
       );
     });
 
-    test('lost response after commit can be retried without duplicate effect', () async {
-      final server = _AtomicDeduplicationTestServer()
-        ..loseNextResponseAfterCommit = true;
+    test(
+      'lost response after commit can be retried without duplicate effect',
+      () async {
+        final server = _AtomicDeduplicationTestServer()
+          ..loseNextResponseAfterCommit = true;
 
-      await expectLater(
-        server.apply(_operation()),
-        throwsA(
-          isA<RemoteSyncFailure>().having(
-            (failure) => failure.kind,
-            'kind',
-            RemoteFailureKind.ambiguous,
+        await expectLater(
+          server.apply(_operation()),
+          throwsA(
+            isA<RemoteSyncFailure>().having(
+              (failure) => failure.kind,
+              'kind',
+              RemoteFailureKind.ambiguous,
+            ),
           ),
-        ),
-      );
+        );
 
-      final retry = await server.apply(_operation());
+        final retry = await server.apply(_operation());
 
-      expect(retry.disposition, RemoteApplyDisposition.alreadyApplied);
-      expect(retry.serverReceipt, isNotEmpty);
-      expect(server.sideEffectCount, 1);
-    });
+        expect(retry.disposition, RemoteApplyDisposition.alreadyApplied);
+        expect(retry.serverReceipt, isNotEmpty);
+        expect(server.sideEffectCount, 1);
+      },
+    );
 
     test('same key with different canonical request is rejected', () async {
       final server = _AtomicDeduplicationTestServer();
@@ -157,9 +160,7 @@ void main() {
     test('deduplication key is isolated by tenant', () async {
       final server = _AtomicDeduplicationTestServer();
       await server.apply(_operation(tenantId: 'tenant-a'));
-      final otherTenant = await server.apply(
-        _operation(tenantId: 'tenant-b'),
-      );
+      final otherTenant = await server.apply(_operation(tenantId: 'tenant-b'));
 
       expect(otherTenant.disposition, RemoteApplyDisposition.applied);
       expect(server.sideEffectCount, 2);
