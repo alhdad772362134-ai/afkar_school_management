@@ -117,7 +117,7 @@ void main() {
     )..where((row) => row.id.equals('q-persist-fail'))).getSingle();
     expect(first.status, 'PENDING');
     expect(first.retryCount, 0);
-    expect(first.errorMessage, isNull);
+    expect(first.errorMessage, null);
 
     final second = await (database.select(
       database.syncQueueTable,
