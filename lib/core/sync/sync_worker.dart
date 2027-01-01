@@ -13,8 +13,9 @@ abstract interface class RemoteSyncAdapter {
 /// Processes the local outbox sequentially and records each remote outcome.
 ///
 /// Call [initialize] once after the database is ready and before processing.
-/// The worker intentionally does not schedule timers or background tasks;
-/// application lifecycle/scheduling can be wired separately.
+/// The worker drains successive batches in one run, but stops after a batch
+/// containing a remote failure so retryable items are not retried in a tight
+/// loop. Application lifecycle/scheduling remains a separate concern.
 class SyncWorker {
   SyncWorker({
     required this.queue,
@@ -35,10 +36,11 @@ class SyncWorker {
   final int batchSize;
 
   bool _initialized = false;
-  bool _isRunning = false;
+  Future<int>? _activeRun;
+  bool _rerunRequested = false;
 
   /// Recovers claims left by a previous process. Must be called once at startup
-  /// before any worker starts processing this database.
+  /// before any worker starts processing.
   Future<int> initialize() async {
     if (_initialized) return 0;
     final recovered = await queue.recoverAbandonedClaims();
@@ -46,28 +48,49 @@ class SyncWorker {
     return recovered;
   }
 
-  /// Processes one batch. Returns the number of successfully applied items.
+  /// Drains pending work in batches and returns the number successfully applied.
   ///
-  /// Adapter failures are recorded using the queue retry policy. Failures
-  /// while persisting an outcome are kept distinct from remote failures:
-  /// they are reported after the rest of the claimed batch has been handled,
-  /// and are never incorrectly converted into another remote retry.
-  Future<int> syncPending() async {
+  /// Concurrent calls are coalesced into the active run and request another
+  /// queue check. This closes the lost-wakeup window where a connectivity or
+  /// lifecycle event arrives while a batch is still being processed.
+  Future<int> syncPending() {
     if (!_initialized) {
       throw StateError('SyncWorker.initialize() must be called first.');
     }
-    if (_isRunning) return 0;
 
-    _isRunning = true;
-    try {
+    final activeRun = _activeRun;
+    if (activeRun != null) {
+      _rerunRequested = true;
+      return activeRun;
+    }
+
+    final run = _drainPending();
+    _activeRun = run;
+    return run.whenComplete(() {
+      if (identical(_activeRun, run)) _activeRun = null;
+    });
+  }
+
+  Future<int> _drainPending() async {
+    var completed = 0;
+
+    while (true) {
+      _rerunRequested = false;
       final items = await queue.claimPending(limit: batchSize);
-      var completed = 0;
+
+      if (items.isEmpty) {
+        if (_rerunRequested) continue;
+        return completed;
+      }
+
+      var batchHadRemoteFailure = false;
       String? persistenceFailure;
 
       for (final item in items) {
         try {
           await adapter.apply(item);
         } catch (error) {
+          batchHadRemoteFailure = true;
           try {
             await queue.markFailed(item.id, error.toString());
           } catch (recordError) {
@@ -90,9 +113,13 @@ class SyncWorker {
       if (persistenceFailure != null) {
         throw StateError(persistenceFailure);
       }
-      return completed;
-    } finally {
-      _isRunning = false;
+
+      // Do not immediately reclaim retryable failures. A later connectivity,
+      // lifecycle, or explicit trigger can start the next attempt.
+      if (batchHadRemoteFailure) return completed;
+
+      // A full batch may have more work behind it. Always perform another
+      // claim; the empty-queue check also closes enqueue-vs-drain races.
     }
   }
 }
