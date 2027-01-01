@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Stable, tenant-scoped contract for remote outbox operations.
 ///
 /// This is the target adapter contract. The existing [RemoteSyncAdapter] used
@@ -64,8 +66,6 @@ class RemoteOperationEnvelope {
     }
   }
 
-  /// Canonical fields used to calculate a request fingerprint for deduplication.
-  /// Implementations must use deterministic canonical JSON, not Map.toString().
   Map<String, Object?> toCanonicalMap() => {
     'operationId': operationId,
     'tenantId': tenantId,
@@ -77,14 +77,42 @@ class RemoteOperationEnvelope {
     'createdAt': createdAt.toIso8601String(),
     'schemaVersion': schemaVersion,
   };
+
+  /// Deterministic JSON input for a server-side cryptographic fingerprint.
+  ///
+  /// Object keys are sorted recursively; array order is preserved. A server
+  /// implementation must use the same canonicalization rules (or a formally
+  /// specified equivalent) before hashing the request.
+  String get canonicalFingerprintInput =>
+      jsonEncode(_canonicalize(toCanonicalMap()));
+
+  static Object? _canonicalize(Object? value) {
+    if (value == null || value is String || value is num || value is bool) {
+      return value;
+    }
+    if (value is List) {
+      return value.map(_canonicalize).toList(growable: false);
+    }
+    if (value is Map) {
+      final keys = value.keys.toList();
+      if (keys.any((key) => key is! String)) {
+        throw ArgumentError('Canonical JSON object keys must be strings.');
+      }
+      keys.sort((a, b) => (a as String).compareTo(b as String));
+      return <String, Object?>{
+        for (final key in keys) (key as String): _canonicalize(value[key]),
+      };
+    }
+    throw ArgumentError(
+      'Unsupported canonical JSON value: ${value.runtimeType}.',
+    );
+  }
 }
 
 class RemoteApplyResult {
   const RemoteApplyResult({required this.disposition, this.serverReceipt});
 
   final RemoteApplyDisposition disposition;
-
-  /// Opaque, non-secret server reference useful for diagnostics/auditing.
   final String? serverReceipt;
 }
 
