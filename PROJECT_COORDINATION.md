@@ -31,6 +31,7 @@ Contributor labels are role slots, not GitHub usernames. Record actual GitHub us
 - Every schema change requires migration review, least-privilege grants, RLS review, integration tests, and deployment/rollback notes.
 - Only one active task may own migrations at a time.
 - Preserve offline-first boundaries: Drift/SQLite is the local store and queue; remote sync adapters must be explicit, retry-safe, and idempotent.
+- Designing or testing an adapter against fakes/local emulators does not authorize connecting to the hosted Supabase project.
 
 ## 4. Pull Request quality gate
 
@@ -38,53 +39,68 @@ A PR is not ready to merge until its diff is reviewed, formatting/static analysi
 
 A green workflow is necessary but not sufficient; it does not prove end-to-end behavior on a physical Android device or against a hosted Supabase project.
 
-## 5. Current project status (verified 2026-12-21)
+## 5. Current project status (verified 2027-01-01)
 
 ### Integrated into main
 
-- Phases 1–5 are recorded as merged in project history.
-- **PR #7** — Phase 6 membership/invitation backend, migration 006 and Edge Function source.
-- **PR #8** — Phase 7 local offline sync queue foundation.
+The following milestones are recorded as integrated in repository history:
+
+- Phases 1–5: foundational project/backend work recorded in earlier project history.
+- **PR #7** — membership/invitation backend, migration 006 and Edge Function source.
+- **PR #8** — local offline sync queue foundation.
 - **PR #12** — Flutter login and organization/branch context flow.
 - **PR #17** — post-login context/session hardening.
 - **PR #18** — Supabase migration documentation for migrations 001–008 and bootstrap permission-snapshot regression test.
-- **PR #10** — Flutter client architecture follow-up documentation.
-- **PR #19** — initial setup copy and no-membership/branch-selection widget coverage.
-- **PR #20** — authentication redirect policy and unit tests.
-- **PR #21** — clear stale active school context when re-entering context selection.
-- **PR #22** — login form required-field validation test.
-- **PR #23** — injectable authentication repository and login/logout widget-flow tests.
+- **PR #19–#23** — Flutter login, authentication redirect, context selection, validation, and testability improvements.
+- **PR #24–#27** — follow-up work completing the Issue #14 authentication, organization/branch context, authorization, routing, and lifecycle acceptance scope.
+- **PR #28** — recovery of abandoned `SYNCING` queue claims to `PENDING`, preserving operation identity and retry metadata.
+- **PR #29** — initial `SyncWorker` implementation and worker tests.
+- **PR #30** — lifecycle/connectivity coordinator integration and tests.
 
-Current `main` head: `fe7706a2d01cfff4ac0a7bed1f9168c4336be8b7` (PR #23). The post-merge Flutter quality workflow completed successfully on this exact commit: format, analyze, and test. This is CI evidence only; it is not physical-device acceptance or proof of hosted Supabase deployment.
+**Current main head:** `29e2ca87a1d0b59b23527a159a28b6d666005537` (merge commit for PR #30). PR #30's head commit `8adfdeebe4d7c404aaa232877422426ff1bb821b` passed the repository Flutter quality workflow: Dart formatting, `flutter analyze --fatal-infos`, and `flutter test`. This is CI evidence for the PR head, not physical-device acceptance or proof of hosted Supabase connectivity/deployment.
 
-### Open / requires attention
-
-- **PR #9 — this coordination document:** documentation-only. This branch is refreshed from the current main baseline and records the current status. It is intentionally not merged pending repository-owner review.
-- **Issue #14 — Flutter login/context completion:** remains open. Merged PRs #19–#23 materially improve coverage, but the final acceptance audit found remaining gaps:
-  - The login/logout widget tests use a separate test GoRouter, not the production `routerProvider`; production redirect behavior is covered only by unit tests for `resolveAuthRedirect`.
-  - Membership/branch selection tests cover a single membership and one branch; add multi-membership switching and branch-scoped membership cases.
-  - The repository maps active membership rows to organization/branch data, but the screen's selection action still reads `SupabaseConfig.client.auth.currentUser!` directly. A fully injectable context/auth boundary is needed for isolated widget testing and to avoid an unguarded null assertion.
-  - The dashboard route validates that the selected context belongs to the current user, but does not re-fetch/revalidate membership status or branch validity after server-side membership/branch changes while the app remains open. Define and test the required invalidation/revalidation behavior.
-  - Verify the no-membership/bootstrap path and stale-context clearing in an integrated production-router test. Current no-membership copy and isolated widget tests exist.
-- **PR #6 — old Phase 6 implementation:** superseded by PR #7 and intentionally not to be merged. Its older migration 006 and related implementation must not be reintroduced.
+**Issue #14:** closed. Its login/context acceptance work was completed through the merged PR sequence #19–#27. Do not reopen or treat it as outstanding without new evidence.
 
 ### Current implementation boundaries
 
-- Flutter currently has login, organization/branch context selection, and a context-gated dashboard. It is not yet the full school administration product.
-- Drift database schema version 1 contains local organization/branch snapshots and the sync queue; feature-specific academic/student tables and repositories are not yet implemented.
-- The local sync queue supports atomic local operation/outbox transactions and queue state transitions. A complete background worker, remote adapters, idempotent server protocol, and robust crash recovery remain future work.
-- The active organization/branch selection is held in app state; durable restoration and live permission/membership revalidation remain follow-ups.
-- Supabase migrations 001–008, SQL tests, and Edge Function source are repository artifacts. No hosted Supabase deployment is confirmed or authorized by this document.
+- Flutter currently provides authentication, organization/branch context selection, and a context-gated dashboard. It is not yet the full school administration product.
+- Drift database schema version 1 contains local organization/branch snapshots and the sync queue. Feature-specific academic/student tables and repositories are not yet implemented.
+- The sync queue supports atomic local operation/outbox transactions, claiming, status transitions, retry accounting, and recovery of abandoned `SYNCING` claims.
+- `SyncWorker` processes local queue batches through the `RemoteSyncAdapter` interface, records remote-apply failures, and prevents overlapping batch execution within one worker instance.
+- `SyncLifecycleCoordinator` starts the worker after initialization and requests processing when the app is resumed and connectivity is available. It disposes its connectivity subscription and lifecycle observer.
+- The production remote adapter provider remains unset/null by default; therefore a concrete Supabase remote sync adapter and end-to-end remote sync path are **not implemented**.
+- The current worker/coordinator tests do not establish cross-device or multi-worker serialization, server-side deduplication, or end-to-end idempotency.
+- Supabase migrations 001–008, SQL tests, and Edge Function source are repository artifacts. Their presence does not prove they are deployed to the hosted Supabase project.
+- The application entry point attempts Supabase client initialization through the existing configuration, but this must not be confused with an implemented/activated remote sync adapter.
+- No hosted Supabase deployment, SQL execution, migration application, or remote sync activation is authorized by this status document.
 - Authentication requires a real Supabase Auth user. Never invent or distribute a default email/password.
 
-## 6. Work allocation and sequencing
+### Remote Sync Worker — outstanding acceptance criteria
 
-1. Finish the Issue #14 Flutter acceptance audit and remaining integrated tests/context invalidation without changing hosted services.
-2. Complete and review the client session/context/permission foundation and define the offline sync worker boundary.
-3. Implement the academic structure (academic years, stages/levels, grades/classes, and sections) only after the client foundation is accepted.
-4. Implement student records and enrollment after the academic structure is stable.
+Do **not** declare the Remote Sync Worker complete until all of the following are implemented and tested:
 
-Backend schema work and Flutter UI work must be assigned as separate, non-overlapping tasks with explicit file/migration ownership. Do not start student enrollment before the academic hierarchy exists.
+1. A concrete remote adapter with explicit mapping/validation for supported queue operations and safe handling of unsupported operations.
+2. A stable idempotency key per queued operation, retained unchanged across retries and redelivery.
+3. A server-side deduplication contract that atomically records/recognizes processed operation keys and prevents duplicate side effects. Client-side checks alone are insufficient.
+4. Tests for duplicate delivery, response loss after remote commit, retry after transient/permanent failures, and local completion-persistence failure.
+5. Tests for network loss/recovery, concurrent worker attempts, abandoned claims, and reliable draining of multiple batches without losing wake-up requests.
+6. Defined authorization and tenant/organization/branch scoping; no privileged service-role credential in the client.
+7. A reviewed deployment/migration plan and rollback notes for any server-side component. Hosted changes remain prohibited until separately authorized by the repository owner.
+
+## 6. Approved roadmap and sequencing
+
+Execute these steps in order. Each implementation step must use its own focused branch and PR targeting `main`; the repository owner must explicitly approve every merge.
+
+1. **Refresh this coordination document.** Keep the verified repository status, boundaries, outstanding sync acceptance criteria, and roadmap accurate.
+2. **Specify the Remote Adapter contract.** Define operation envelope, stable operation identity, supported actions, validation, tenant scope, error taxonomy, retry semantics, and adapter interface. Use fakes/contract tests; no hosted connection.
+3. **Specify and prove idempotency/deduplication.** Define the server-side atomic deduplication protocol and test duplicate requests and ambiguous/lost responses using a local test implementation or controlled fake. Do not run hosted SQL or migrations.
+4. **Complete sync reliability tests and worker behavior.** Cover network interruptions, retry/backoff policy, duplicate delivery, local persistence failure, concurrent workers, crash recovery, and draining successive batches.
+5. **Implement the concrete Supabase remote adapter in an inactive-by-default state.** Keep credentials out of source control and do not activate hosted calls. Validate through fakes/local test infrastructure.
+6. **Review and close the Remote Sync Worker milestone.** Verify every acceptance criterion above, CI, security boundaries, and deployment plan. Request separate explicit authorization before any hosted Supabase connection, SQL, or migration.
+7. **Build the academic hierarchy.** Only after Remote Sync Worker acceptance: academic years, stages/levels, grades/classes, and sections, with tenant scoping, local persistence, and tests.
+8. **Build student records and enrollment.** Start only after the academic hierarchy is stable; include enrollment lifecycle and its authorization/data-integrity tests.
+
+Backend schema work and Flutter UI work must be assigned as separate, non-overlapping tasks with explicit file/migration ownership. Do not start academic/student implementation ahead of step 6, and do not start student enrollment before the academic hierarchy exists.
 
 ## 7. Contributor handoff template
 
