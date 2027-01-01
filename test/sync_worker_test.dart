@@ -56,10 +56,10 @@ void main() {
         );
   }
 
-  test('requires initialization before processing', () async {
+  test('requires initialization before processing', () {
     final worker = SyncWorker(queue: queue, adapter: adapter);
 
-    await expectLater(worker.syncPending(), throwsStateError);
+    expect(() => worker.syncPending(), throwsStateError);
   });
 
   test('initializes once and processes pending items to completion', () async {
@@ -134,11 +134,12 @@ void main() {
 
     final firstRun = worker.syncPending();
     await Future<void>.delayed(Duration.zero);
-    expect(await worker.syncPending(), 0);
+    final overlappingRun = worker.syncPending();
     expect(adapter.appliedIds, ['q-1']);
 
     adapter.gate!.complete();
     expect(await firstRun, 1);
+    expect(await overlappingRun, 1);
     expect(await queue.countByStatus('COMPLETED'), 1);
   });
 
@@ -148,8 +149,9 @@ void main() {
     final worker = SyncWorker(queue: queue, adapter: adapter, batchSize: 1);
     await worker.initialize();
 
-    expect(await worker.syncPending(), 1);
-    expect(await queue.countByStatus('PENDING'), 1);
+    expect(await worker.syncPending(), 2);
+    expect(await queue.countByStatus('PENDING'), 0);
+    expect(await queue.countByStatus('COMPLETED'), 2);
   });
 
   test('drains successive full batches until the queue is empty', () async {
