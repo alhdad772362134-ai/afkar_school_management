@@ -156,16 +156,17 @@ final syncWorkerProvider = Provider<SyncWorker?>((ref) {
 
 /// This provider is intentionally inert until a remote adapter is supplied.
 /// The app can watch it safely without initiating any hosted network requests.
-final syncLifecycleCoordinatorProvider =
-    Provider<SyncLifecycleCoordinator?>((ref) {
-      final worker = ref.watch(syncWorkerProvider);
-      if (worker == null) return null;
+final syncLifecycleCoordinatorProvider = Provider<SyncLifecycleCoordinator?>((
+  ref,
+) {
+  final worker = ref.watch(syncWorkerProvider);
+  if (worker == null) return null;
 
-      final coordinator = SyncLifecycleCoordinator(
-        worker: worker,
-        connectivity: ref.watch(syncConnectivityProvider),
-      );
-      unawaited(coordinator.start());
-      ref.onDispose(() => unawaited(coordinator.dispose()));
-      return coordinator;
-    });
+  final coordinator = SyncLifecycleCoordinator(
+    worker: worker,
+    connectivity: ref.watch(syncConnectivityProvider),
+  );
+  unawaited(coordinator.start());
+  ref.onDispose(() => unawaited(coordinator.dispose()));
+  return coordinator;
+});
