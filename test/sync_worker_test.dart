@@ -185,18 +185,20 @@ void main() {
     expect(await queue.countByStatus('COMPLETED'), 2);
   });
 
-  test('stops after a failed batch instead of retrying in a tight loop',
-      () async {
-    await enqueue('q-fail');
-    await enqueue('q-later');
-    adapter.failingIds.add('q-fail');
-    final worker = SyncWorker(queue: queue, adapter: adapter, batchSize: 1);
-    await worker.initialize();
+  test(
+    'stops after a failed batch instead of retrying in a tight loop',
+    () async {
+      await enqueue('q-fail');
+      await enqueue('q-later');
+      adapter.failingIds.add('q-fail');
+      final worker = SyncWorker(queue: queue, adapter: adapter, batchSize: 1);
+      await worker.initialize();
 
-    expect(await worker.syncPending(), 0);
-    expect(adapter.appliedIds, ['q-fail']);
-    expect(await queue.countByStatus('PENDING'), 2);
-  });
+      expect(await worker.syncPending(), 0);
+      expect(adapter.appliedIds, ['q-fail']);
+      expect(await queue.countByStatus('PENDING'), 2);
+    },
+  );
 
   test('rejects invalid batch size', () {
     expect(
