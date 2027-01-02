@@ -8,9 +8,24 @@ import '../database/app_database.dart';
 /// remote operation has completed. Remote writes should use the queue item's
 /// stable [SyncQueueTableData.id] as an idempotency key where supported.
 class SyncQueueRepository {
-  SyncQueueRepository(this._database);
+  SyncQueueRepository(
+    this._database, {
+    DateTime Function()? clock,
+    this.baseRetryDelay = const Duration(seconds: 5),
+    this.maxRetryDelay = const Duration(hours: 1),
+  }) : _clock = clock ?? DateTime.now {
+    if (baseRetryDelay <= Duration.zero) {
+      throw ArgumentError.value(baseRetryDelay, 'baseRetryDelay');
+    }
+    if (maxRetryDelay < baseRetryDelay) {
+      throw ArgumentError.value(maxRetryDelay, 'maxRetryDelay');
+    }
+  }
 
   final AppDatabase _database;
+  final DateTime Function() _clock;
+  final Duration baseRetryDelay;
+  final Duration maxRetryDelay;
 
   /// Recovers claims abandoned when the previous application process stopped.
   ///
@@ -34,29 +49,37 @@ class SyncQueueRepository {
     });
   }
 
-  /// Atomically claims the oldest pending items so two local workers do not
-  /// process the same queue entries at the same time.
+  /// Atomically claims due pending items in creation order.
+  ///
+  /// Retry timestamps live in a local side table and survive app restarts.
   Future<List<SyncQueueTableData>> claimPending({int limit = 20}) async {
     if (limit < 1 || limit > 100) {
       throw ArgumentError.value(limit, 'limit', 'Must be between 1 and 100.');
     }
 
     return _database.transaction(() async {
-      final candidates =
-          await (_database.select(_database.syncQueueTable)
-                ..where((row) => row.status.equals('PENDING'))
-                ..orderBy([
-                  (row) => OrderingTerm(
-                    expression: row.createdAt,
-                    mode: OrderingMode.asc,
-                  ),
-                ])
-                ..limit(limit))
-              .get();
+      final now = _clock().toUtc();
+      final candidateRows = await _database
+          .customSelect(
+            '''
+            SELECT queue.id
+            FROM sync_queue_table AS queue
+            LEFT JOIN sync_queue_retry_schedule AS retry
+              ON retry.queue_id = queue.id
+            WHERE queue.status = 'PENDING'
+              AND (retry.next_attempt_at IS NULL OR retry.next_attempt_at <= ?)
+            ORDER BY queue.created_at ASC
+            LIMIT ?
+            ''',
+            variables: [Variable<DateTime>(now), Variable<int>(limit)],
+          )
+          .get();
+      final ids = candidateRows
+          .map((row) => row.read<String>('id'))
+          .toList(growable: false);
 
-      if (candidates.isEmpty) return <SyncQueueTableData>[];
+      if (ids.isEmpty) return <SyncQueueTableData>[];
 
-      final ids = candidates.map((item) => item.id).toList(growable: false);
       await (_database.update(
         _database.syncQueueTable,
       )..where((row) => row.id.isIn(ids) & row.status.equals('PENDING'))).write(
@@ -79,24 +102,35 @@ class SyncQueueRepository {
   }
 
   Future<void> markCompleted(String id) async {
-    final changed =
-        await (_database.update(
-              _database.syncQueueTable,
-            )..where((row) => row.id.equals(id) & row.status.equals('SYNCING')))
-            .write(
-              SyncQueueTableCompanion(
-                status: const Value('COMPLETED'),
-                errorMessage: const Value(null),
-              ),
-            );
+    await _database.transaction(() async {
+      final changed =
+          await (_database.update(
+                _database.syncQueueTable,
+              )..where(
+                (row) => row.id.equals(id) & row.status.equals('SYNCING'),
+              ))
+              .write(
+                const SyncQueueTableCompanion(
+                  status: Value('COMPLETED'),
+                  errorMessage: Value(null),
+                ),
+              );
 
-    if (changed != 1) {
-      throw StateError('Queue item $id is not currently being processed.');
-    }
+      if (changed != 1) {
+        throw StateError('Queue item $id is not currently being processed.');
+      }
+
+      await _database.customStatement(
+        'DELETE FROM sync_queue_retry_schedule WHERE queue_id = ?',
+        [Variable<String>(id)],
+      );
+    });
   }
 
-  /// Records a failed attempt. Items are returned to PENDING until their
-  /// configured retry limit is reached, then moved to FAILED for inspection.
+  /// Records a failed attempt and schedules capped exponential backoff.
+  ///
+  /// Delays are base * 2^(retryCount - 1), capped at [maxRetryDelay]. Items
+  /// reaching maxRetries become FAILED and are not scheduled again.
   Future<void> markFailed(String id, String message) async {
     await _database.transaction(() async {
       final item =
@@ -110,9 +144,8 @@ class SyncQueueRepository {
       }
 
       final nextRetryCount = item.retryCount + 1;
-      final nextStatus = nextRetryCount >= item.maxRetries
-          ? 'FAILED'
-          : 'PENDING';
+      final isExhausted = nextRetryCount >= item.maxRetries;
+      final nextStatus = isExhausted ? 'FAILED' : 'PENDING';
 
       await (_database.update(_database.syncQueueTable)
             ..where((row) => row.id.equals(id) & row.status.equals('SYNCING')))
@@ -123,7 +156,39 @@ class SyncQueueRepository {
               errorMessage: Value(message),
             ),
           );
+
+      if (isExhausted) {
+        await _database.customStatement(
+          'DELETE FROM sync_queue_retry_schedule WHERE queue_id = ?',
+          [Variable<String>(id)],
+        );
+      } else {
+        final delay = _retryDelay(nextRetryCount);
+        final nextAttemptAt = _clock().toUtc().add(delay);
+        await _database.customStatement(
+          '''
+          INSERT INTO sync_queue_retry_schedule (queue_id, next_attempt_at)
+          VALUES (?, ?)
+          ON CONFLICT(queue_id) DO UPDATE
+            SET next_attempt_at = excluded.next_attempt_at
+          ''',
+          [Variable<String>(id), Variable<DateTime>(nextAttemptAt)],
+        );
+      }
     });
+  }
+
+  Duration _retryDelay(int retryCount) {
+    var seconds = baseRetryDelay.inSeconds;
+    for (var attempt = 1; attempt < retryCount; attempt++) {
+      if (seconds >= maxRetryDelay.inSeconds ~/ 2) {
+        return maxRetryDelay;
+      }
+      seconds *= 2;
+    }
+    return Duration(seconds: seconds).compareTo(maxRetryDelay) > 0
+        ? maxRetryDelay
+        : Duration(seconds: seconds);
   }
 
   Future<int> countByStatus(String status) {
