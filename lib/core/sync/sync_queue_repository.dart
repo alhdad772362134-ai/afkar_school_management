@@ -14,7 +14,7 @@ class SyncQueueRepository {
     this.baseRetryDelay = const Duration(seconds: 5),
     this.maxRetryDelay = const Duration(hours: 1),
   }) : _clock = clock ?? DateTime.now {
-    if (baseRetryDelay <= Duration.zero) {
+    if (baseRetryDelay.inMilliseconds < 1) {
       throw ArgumentError.value(baseRetryDelay, 'baseRetryDelay');
     }
     if (maxRetryDelay < baseRetryDelay) {
@@ -179,16 +179,13 @@ class SyncQueueRepository {
   }
 
   Duration _retryDelay(int retryCount) {
-    var seconds = baseRetryDelay.inSeconds;
+    var milliseconds = baseRetryDelay.inMilliseconds;
+    final maximum = maxRetryDelay.inMilliseconds;
     for (var attempt = 1; attempt < retryCount; attempt++) {
-      if (seconds >= maxRetryDelay.inSeconds ~/ 2) {
-        return maxRetryDelay;
-      }
-      seconds *= 2;
+      if (milliseconds >= maximum / 2) return maxRetryDelay;
+      milliseconds *= 2;
     }
-    return Duration(seconds: seconds).compareTo(maxRetryDelay) > 0
-        ? maxRetryDelay
-        : Duration(seconds: seconds);
+    return Duration(milliseconds: milliseconds > maximum ? maximum : milliseconds);
   }
 
   Future<int> countByStatus(String status) {
