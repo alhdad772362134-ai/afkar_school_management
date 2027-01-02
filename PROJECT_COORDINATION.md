@@ -61,7 +61,7 @@ The following milestones are recorded as integrated in repository history:
 - **PR #33** — fake atomic idempotency/deduplication protocol and ambiguous-response replay tests.
 - **PR #34** — successive outbox batch draining, coalesced triggers, and worker reliability tests.
 
-**Current main head:** `29e2ca87a1d0b59b23527a159a28b6d666005537` (merge commit for PR #30). PR #30's head commit `8adfdeebe4d7c404aaa232877422426ff1bb821b` passed the repository Flutter quality workflow: Dart formatting, `flutter analyze --fatal-infos`, and `flutter test`. This is CI evidence for the PR head, not physical-device acceptance or proof of hosted Supabase connectivity/deployment.
+**Current main head:** PR #34 was merged with commit `39174db6569d61ce31049de2bd78dfd185f1d7e5`. Its head commit `270d99d8a992fb24b7d8f53bf3a449591cd5032a` passed Flutter quality CI (formatting, `flutter analyze --fatal-infos`, and `flutter test`). PR #34 drains successive batches, coalesces triggers, and stops after a failed batch to avoid tight-loop retries. CI is not physical-device acceptance or proof of hosted Supabase connectivity/deployment.
 
 **Issue #14:** closed. Its login/context acceptance work was completed through the merged PR sequence #19–#27. Do not reopen or treat it as outstanding without new evidence.
 
