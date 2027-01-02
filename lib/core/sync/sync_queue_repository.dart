@@ -120,7 +120,7 @@ class SyncQueueRepository {
 
       await _database.customStatement(
         'DELETE FROM sync_queue_retry_schedule WHERE queue_id = ?',
-        [Variable<String>(id)],
+        [id],
       );
     });
   }
@@ -170,7 +170,7 @@ class SyncQueueRepository {
           ON CONFLICT(queue_id) DO UPDATE
             SET next_attempt_at = excluded.next_attempt_at
           ''',
-          [Variable<String>(id), Variable<DateTime>(nextAttemptAt)],
+          [id, nextAttemptAt.millisecondsSinceEpoch],
         );
       }
     });
