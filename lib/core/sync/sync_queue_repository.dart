@@ -191,6 +191,23 @@ class SyncQueueRepository {
     );
   }
 
+  /// Returns the earliest persisted retry deadline for pending queue items.
+  ///
+  /// The lifecycle coordinator uses this to schedule an in-process wake-up.
+  /// The durable timestamp remains authoritative across process restarts.
+  Future<DateTime?> nextRetryAt() async {
+    final row = await _database.customSelect('''
+      SELECT MIN(retry.next_attempt_at) AS next_attempt_at
+      FROM sync_queue_table AS queue
+      INNER JOIN sync_queue_retry_schedule AS retry
+        ON retry.queue_id = queue.id
+      WHERE queue.status = 'PENDING'
+    ''').getSingle();
+    final timestamp = row.read<int?>('next_attempt_at');
+    if (timestamp == null) return null;
+    return DateTime.fromMillisecondsSinceEpoch(timestamp, isUtc: true);
+  }
+
   Future<int> countByStatus(String status) {
     final count = _database.syncQueueTable.id.count();
     final query = _database.selectOnly(_database.syncQueueTable)

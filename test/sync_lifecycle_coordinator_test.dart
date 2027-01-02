@@ -23,6 +23,29 @@ class _FakeConnectivity implements SyncConnectivity {
   Future<void> dispose() => _changes.close();
 }
 
+class _FakeTimer implements Timer {
+  _FakeTimer(this.delay, this.callback);
+
+  final Duration delay;
+  final void Function() callback;
+  bool _active = true;
+
+  @override
+  bool get isActive => _active;
+
+  @override
+  int get tick => 0;
+
+  @override
+  void cancel() => _active = false;
+
+  void fire() {
+    if (!_active) return;
+    _active = false;
+    callback();
+  }
+}
+
 class _DelayedInitializeWorker extends SyncWorker {
   _DelayedInitializeWorker({required super.queue, required super.adapter});
 
@@ -199,6 +222,60 @@ void main() {
 
       expect(worker.syncCalls, 0);
 
+      await connectivity.dispose();
+    },
+  );
+
+  test(
+    'automatically wakes when a durable retry deadline is reached',
+    () async {
+      now = DateTime.now().toUtc();
+      await enqueue('q-timed-retry');
+      final connectivity = _FakeConnectivity();
+      adapter.failNextApply = true;
+      _FakeTimer? scheduledTimer;
+      final worker = SyncWorker(queue: queue, adapter: adapter);
+      final coordinator = SyncLifecycleCoordinator(
+        worker: worker,
+        connectivity: connectivity,
+        timerFactory: (delay, callback) {
+          scheduledTimer = _FakeTimer(delay, callback);
+          return scheduledTimer!;
+        },
+      );
+
+      await coordinator.start();
+      connectivity.emit(true);
+      await adapter.firstApply.future.timeout(const Duration(seconds: 2));
+
+      final scheduleDeadline = DateTime.now().add(const Duration(seconds: 2));
+      while (scheduledTimer == null &&
+          DateTime.now().isBefore(scheduleDeadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(scheduledTimer, isNotNull);
+      expect(
+        scheduledTimer!.delay,
+        lessThanOrEqualTo(const Duration(seconds: 5)),
+      );
+      expect(scheduledTimer!.delay, greaterThan(const Duration(seconds: 4)));
+      expect(await queue.countByStatus('PENDING'), 1);
+
+      // Fire the injected timer as if the five-second deadline had elapsed.
+      now = now.add(const Duration(seconds: 5));
+      scheduledTimer!.fire();
+
+      final completionDeadline = DateTime.now().add(const Duration(seconds: 2));
+      while (DateTime.now().isBefore(completionDeadline)) {
+        if (await queue.countByStatus('COMPLETED') == 1) break;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(adapter.appliedIds, ['q-timed-retry', 'q-timed-retry']);
+      expect(await queue.countByStatus('COMPLETED'), 1);
+
+      await coordinator.dispose();
       await connectivity.dispose();
     },
   );
