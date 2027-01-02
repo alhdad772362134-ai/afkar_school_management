@@ -46,7 +46,7 @@ void main() {
     expect(await repository.countByStatus('PENDING'), 1);
   });
 
-  test('concurrent workers claim disjoint queue entries atomically', () async {
+  test('concurrent claim callers receive disjoint queue entries atomically', () async {
     await enqueue('q-1');
     await enqueue('q-2');
 
