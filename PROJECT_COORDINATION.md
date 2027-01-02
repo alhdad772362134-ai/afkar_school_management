@@ -99,6 +99,7 @@ Do **not** declare the Remote Sync Worker complete until all of the following ar
 - PR #35 added regression coverage for network interruption followed by connectivity-triggered recovery, and concurrent atomic queue claims by separate claim callers. PR #36 fixed disposal during worker initialization.
 - Existing tests already cover local completion-persistence failure and startup recovery of abandoned claims.
 - Durable exponential backoff is being implemented in the current follow-up PR using a local `sync_queue_retry_schedule` table keyed by the stable queue ID. The migration is local Drift/SQLite only; hosted Supabase schema is untouched. The PR adds due-time filtering, capped exponential delays, and deterministic tests proving retry delays survive repository recreation. Treat this work as pending until CI and review pass.
+- This PR persists due times and prevents early claims, but it does not yet add a timer-based wake-up while the app remains continuously online. Until that follow-up is implemented, a later lifecycle/connectivity/manual sync trigger is required after the due time.
 - The queue-claim test proves serialized local claim transactions in the current Drift test database, not multi-process coordination across independent database connections.
 
 ## 6. Approved roadmap and sequencing
