@@ -55,7 +55,30 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(conn.openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (migrator) async {
+      await migrator.createAll();
+      await _createSyncRetrySchedule();
+    },
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await _createSyncRetrySchedule();
+      }
+    },
+  );
+
+  /// Local-only durable retry metadata, separate from the generated queue model.
+  Future<void> _createSyncRetrySchedule() async {
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS sync_queue_retry_schedule (
+        queue_id TEXT PRIMARY KEY NOT NULL,
+        next_attempt_at INTEGER NOT NULL
+      )
+    ''');
+  }
 
   /// Atomic transaction combining local database write and sync queue insertion.
   /// Rolls back both if any error occurs.
