@@ -191,7 +191,6 @@ class SyncQueueRepository {
     );
   }
 
-
   /// Returns the earliest persisted retry deadline for pending queue items.
   ///
   /// The lifecycle coordinator uses this to schedule an in-process wake-up.
