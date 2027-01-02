@@ -280,6 +280,65 @@ void main() {
     },
   );
 
+  test(
+    'cancels and reschedules retry wake-up across connectivity and lifecycle changes',
+    () async {
+      now = DateTime.now().toUtc();
+      await enqueue('q-cancel-timer');
+      final connectivity = _FakeConnectivity();
+      adapter.failNextApply = true;
+      final timers = <_FakeTimer>[];
+      final worker = SyncWorker(queue: queue, adapter: adapter);
+      final coordinator = SyncLifecycleCoordinator(
+        worker: worker,
+        connectivity: connectivity,
+        timerFactory: (delay, callback) {
+          final timer = _FakeTimer(delay, callback);
+          timers.add(timer);
+          return timer;
+        },
+      );
+
+      await coordinator.start();
+      connectivity.emit(true);
+
+      final firstTimerDeadline = DateTime.now().add(const Duration(seconds: 2));
+      while (timers.isEmpty && DateTime.now().isBefore(firstTimerDeadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(timers, hasLength(1));
+      expect(timers.single.isActive, isTrue);
+
+      connectivity.emit(false);
+      expect(timers[0].isActive, isFalse);
+
+      connectivity.emit(true);
+      final secondTimerDeadline = DateTime.now().add(const Duration(seconds: 2));
+      while (timers.length < 2 &&
+          DateTime.now().isBefore(secondTimerDeadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(timers, hasLength(2));
+      expect(timers[1].isActive, isTrue);
+
+      coordinator.didChangeAppLifecycleState(AppLifecycleState.paused);
+      expect(timers[1].isActive, isFalse);
+
+      coordinator.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      final thirdTimerDeadline = DateTime.now().add(const Duration(seconds: 2));
+      while (timers.length < 3 &&
+          DateTime.now().isBefore(thirdTimerDeadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(timers, hasLength(3));
+      expect(timers[2].isActive, isTrue);
+
+      await coordinator.dispose();
+      expect(timers[2].isActive, isFalse);
+      await connectivity.dispose();
+    },
+  );
+
   test('does not process queued work while offline', () async {
     await enqueue('q-1');
     final connectivity = _FakeConnectivity();
