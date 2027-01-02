@@ -26,11 +26,16 @@ class _FakeConnectivity implements SyncConnectivity {
 class _FakeAdapter implements RemoteSyncAdapter {
   final List<String> appliedIds = [];
   final Completer<void> firstApply = Completer<void>();
+  bool failNextApply = false;
 
   @override
   Future<void> apply(SyncQueueTableData operation) async {
     appliedIds.add(operation.id);
     if (!firstApply.isCompleted) firstApply.complete();
+    if (failNextApply) {
+      failNextApply = false;
+      throw StateError('simulated network interruption');
+    }
   }
 }
 
@@ -96,6 +101,51 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
     expect(await queue.countByStatus('COMPLETED'), 1);
+
+    await coordinator.dispose();
+    await connectivity.dispose();
+  });
+
+  test('network recovery retries pending work on the next online event', () async {
+    await enqueue('q-network');
+    final connectivity = _FakeConnectivity();
+    adapter.failNextApply = true;
+    final worker = SyncWorker(queue: queue, adapter: adapter);
+    final coordinator = SyncLifecycleCoordinator(
+      worker: worker,
+      connectivity: connectivity,
+    );
+
+    await coordinator.start();
+    connectivity.emit(true);
+    await adapter.firstApply.future.timeout(const Duration(seconds: 2));
+
+    final retryDeadline = DateTime.now().add(const Duration(seconds: 2));
+    SyncQueueTableData? afterFailure;
+    while (DateTime.now().isBefore(retryDeadline)) {
+      afterFailure = await (database.select(
+        database.syncQueueTable,
+      )..where((row) => row.id.equals('q-network'))).getSingle();
+      if (afterFailure.status == 'PENDING' && afterFailure.retryCount == 1) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(afterFailure?.status, 'PENDING');
+    expect(afterFailure?.retryCount, 1);
+
+    connectivity.emit(false);
+    connectivity.emit(true);
+
+    final completionDeadline = DateTime.now().add(const Duration(seconds: 2));
+    while (DateTime.now().isBefore(completionDeadline)) {
+      if (await queue.countByStatus('COMPLETED') == 1) break;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    expect(adapter.appliedIds, ['q-network', 'q-network']);
+    expect(await queue.countByStatus('COMPLETED'), 1);
+    expect(await queue.countByStatus('PENDING'), 0);
 
     await coordinator.dispose();
     await connectivity.dispose();
