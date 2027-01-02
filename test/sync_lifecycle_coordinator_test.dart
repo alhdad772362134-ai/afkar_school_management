@@ -24,10 +24,7 @@ class _FakeConnectivity implements SyncConnectivity {
 }
 
 class _DelayedInitializeWorker extends SyncWorker {
-  _DelayedInitializeWorker({
-    required super.queue,
-    required super.adapter,
-  });
+  _DelayedInitializeWorker({required super.queue, required super.adapter});
 
   final Completer<void> initialization = Completer<void>();
   int syncCalls = 0;
@@ -176,28 +173,31 @@ void main() {
     },
   );
 
-  test('does not subscribe or sync if disposed during initialization', () async {
-    final connectivity = _FakeConnectivity();
-    final worker = _DelayedInitializeWorker(queue: queue, adapter: adapter);
-    final coordinator = SyncLifecycleCoordinator(
-      worker: worker,
-      connectivity: connectivity,
-    );
+  test(
+    'does not subscribe or sync if disposed during initialization',
+    () async {
+      final connectivity = _FakeConnectivity();
+      final worker = _DelayedInitializeWorker(queue: queue, adapter: adapter);
+      final coordinator = SyncLifecycleCoordinator(
+        worker: worker,
+        connectivity: connectivity,
+      );
 
-    final starting = coordinator.start();
-    await Future<void>.delayed(Duration.zero);
+      final starting = coordinator.start();
+      await Future<void>.delayed(Duration.zero);
 
-    await coordinator.dispose();
-    worker.initialization.complete();
-    await starting;
+      await coordinator.dispose();
+      worker.initialization.complete();
+      await starting;
 
-    connectivity.emit(true);
-    await Future<void>.delayed(Duration.zero);
+      connectivity.emit(true);
+      await Future<void>.delayed(Duration.zero);
 
-    expect(worker.syncCalls, 0);
+      expect(worker.syncCalls, 0);
 
-    await connectivity.dispose();
-  });
+      await connectivity.dispose();
+    },
+  );
 
   test('does not process queued work while offline', () async {
     await enqueue('q-1');
