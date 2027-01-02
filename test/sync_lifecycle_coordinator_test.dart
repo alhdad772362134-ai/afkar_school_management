@@ -23,6 +23,25 @@ class _FakeConnectivity implements SyncConnectivity {
   Future<void> dispose() => _changes.close();
 }
 
+class _DelayedInitializeWorker extends SyncWorker {
+  _DelayedInitializeWorker({required super.queue, required super.adapter});
+
+  final Completer<void> initialization = Completer<void>();
+  int syncCalls = 0;
+
+  @override
+  Future<int> initialize() async {
+    await initialization.future;
+    return 0;
+  }
+
+  @override
+  Future<int> syncPending() async {
+    syncCalls++;
+    return 0;
+  }
+}
+
 class _FakeAdapter implements RemoteSyncAdapter {
   final List<String> appliedIds = [];
   final Completer<void> firstApply = Completer<void>();
@@ -150,6 +169,32 @@ void main() {
       expect(await queue.countByStatus('PENDING'), 0);
 
       await coordinator.dispose();
+      await connectivity.dispose();
+    },
+  );
+
+  test(
+    'does not subscribe or sync if disposed during initialization',
+    () async {
+      final connectivity = _FakeConnectivity();
+      final worker = _DelayedInitializeWorker(queue: queue, adapter: adapter);
+      final coordinator = SyncLifecycleCoordinator(
+        worker: worker,
+        connectivity: connectivity,
+      );
+
+      final starting = coordinator.start();
+      await Future<void>.delayed(Duration.zero);
+
+      await coordinator.dispose();
+      worker.initialization.complete();
+      await starting;
+
+      connectivity.emit(true);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(worker.syncCalls, 0);
+
       await connectivity.dispose();
     },
   );
