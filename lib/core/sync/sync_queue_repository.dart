@@ -71,7 +71,10 @@ class SyncQueueRepository {
             ORDER BY queue.created_at ASC
             LIMIT ?
             ''',
-            variables: [Variable<DateTime>(now), Variable<int>(limit)],
+            variables: [
+              Variable<int>(now.millisecondsSinceEpoch),
+              Variable<int>(limit),
+            ],
           )
           .get();
       final ids = candidateRows
@@ -158,7 +161,7 @@ class SyncQueueRepository {
       if (isExhausted) {
         await _database.customStatement(
           'DELETE FROM sync_queue_retry_schedule WHERE queue_id = ?',
-          [Variable<String>(id)],
+          [id],
         );
       } else {
         final delay = _retryDelay(nextRetryCount);
