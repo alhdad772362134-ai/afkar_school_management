@@ -71,6 +71,13 @@ class SyncLifecycleCoordinator with WidgetsBindingObserver {
       return;
     }
 
+    // dispose() may run while initialize() is awaiting database recovery.
+    // Do not attach a new observer or subscription after disposal.
+    if (_disposed) {
+      WidgetsBinding.instance.removeObserver(this);
+      return;
+    }
+
     _connectivitySubscription = connectivity.onConnectivityChanged.listen(
       _handleConnectivityChange,
       onError: (Object error, StackTrace stackTrace) {
