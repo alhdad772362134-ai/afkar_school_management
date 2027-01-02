@@ -45,11 +45,14 @@ class SyncLifecycleCoordinator with WidgetsBindingObserver {
     required this.worker,
     required this.connectivity,
     this.onError,
-  });
+    Timer Function(Duration, void Function())? timerFactory,
+  }) : _timerFactory = timerFactory ?? Timer.new;
 
   final SyncWorker worker;
   final SyncConnectivity connectivity;
   final void Function(Object error, StackTrace stackTrace)? onError;
+  final Timer Function(Duration, void Function()) _timerFactory;
+  Timer? _retryTimer;
 
   StreamSubscription<bool>? _connectivitySubscription;
   Future<void>? _startFuture;
@@ -103,17 +106,20 @@ class SyncLifecycleCoordinator with WidgetsBindingObserver {
     if (_disposed) return;
     _receivedConnectivityEvent = true;
     _isOnline = isOnline;
+    if (!isOnline) _cancelRetryWakeUp();
     _requestSyncIfAllowed();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _isResumed = state == AppLifecycleState.resumed;
+    if (!_isResumed) _cancelRetryWakeUp();
     _requestSyncIfAllowed();
   }
 
   void _requestSyncIfAllowed() {
     if (!_ready || _disposed || !_isOnline || !_isResumed) return;
+    _cancelRetryWakeUp();
     unawaited(_runSync());
   }
 
@@ -122,7 +128,38 @@ class SyncLifecycleCoordinator with WidgetsBindingObserver {
       await worker.syncPending();
     } catch (error, stackTrace) {
       _reportError(error, stackTrace);
+    } finally {
+      await _scheduleNextRetryWakeUp();
     }
+  }
+
+  /// Schedules an in-process wake-up for the earliest durable retry deadline.
+  /// The database timestamp remains authoritative after process restarts.
+  Future<void> _scheduleNextRetryWakeUp() async {
+    if (_disposed || !_ready || !_isOnline || !_isResumed) return;
+    try {
+      final nextAttemptAt = await worker.queue.nextRetryAt();
+      if (nextAttemptAt == null ||
+          _disposed ||
+          !_ready ||
+          !_isOnline ||
+          !_isResumed) {
+        return;
+      }
+      _cancelRetryWakeUp();
+      final delay = nextAttemptAt.difference(DateTime.now().toUtc());
+      _retryTimer = _timerFactory(delay.isNegative ? Duration.zero : delay, () {
+        _retryTimer = null;
+        _requestSyncIfAllowed();
+      });
+    } catch (error, stackTrace) {
+      _reportError(error, stackTrace);
+    }
+  }
+
+  void _cancelRetryWakeUp() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
   }
 
   void _reportError(Object error, StackTrace stackTrace) {
@@ -136,6 +173,7 @@ class SyncLifecycleCoordinator with WidgetsBindingObserver {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _cancelRetryWakeUp();
     WidgetsBinding.instance.removeObserver(this);
     await _connectivitySubscription?.cancel();
     _connectivitySubscription = null;
