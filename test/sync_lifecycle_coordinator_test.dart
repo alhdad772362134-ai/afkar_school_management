@@ -106,50 +106,53 @@ void main() {
     await connectivity.dispose();
   });
 
-  test('network recovery retries pending work on the next online event', () async {
-    await enqueue('q-network');
-    final connectivity = _FakeConnectivity();
-    adapter.failNextApply = true;
-    final worker = SyncWorker(queue: queue, adapter: adapter);
-    final coordinator = SyncLifecycleCoordinator(
-      worker: worker,
-      connectivity: connectivity,
-    );
+  test(
+    'network recovery retries pending work on the next online event',
+    () async {
+      await enqueue('q-network');
+      final connectivity = _FakeConnectivity();
+      adapter.failNextApply = true;
+      final worker = SyncWorker(queue: queue, adapter: adapter);
+      final coordinator = SyncLifecycleCoordinator(
+        worker: worker,
+        connectivity: connectivity,
+      );
 
-    await coordinator.start();
-    connectivity.emit(true);
-    await adapter.firstApply.future.timeout(const Duration(seconds: 2));
+      await coordinator.start();
+      connectivity.emit(true);
+      await adapter.firstApply.future.timeout(const Duration(seconds: 2));
 
-    final retryDeadline = DateTime.now().add(const Duration(seconds: 2));
-    SyncQueueTableData? afterFailure;
-    while (DateTime.now().isBefore(retryDeadline)) {
-      afterFailure = await (database.select(
-        database.syncQueueTable,
-      )..where((row) => row.id.equals('q-network'))).getSingle();
-      if (afterFailure.status == 'PENDING' && afterFailure.retryCount == 1) {
-        break;
+      final retryDeadline = DateTime.now().add(const Duration(seconds: 2));
+      SyncQueueTableData? afterFailure;
+      while (DateTime.now().isBefore(retryDeadline)) {
+        afterFailure = await (database.select(
+          database.syncQueueTable,
+        )..where((row) => row.id.equals('q-network'))).getSingle();
+        if (afterFailure.status == 'PENDING' && afterFailure.retryCount == 1) {
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 10));
       }
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-    expect(afterFailure?.status, 'PENDING');
-    expect(afterFailure?.retryCount, 1);
+      expect(afterFailure?.status, 'PENDING');
+      expect(afterFailure?.retryCount, 1);
 
-    connectivity.emit(false);
-    connectivity.emit(true);
+      connectivity.emit(false);
+      connectivity.emit(true);
 
-    final completionDeadline = DateTime.now().add(const Duration(seconds: 2));
-    while (DateTime.now().isBefore(completionDeadline)) {
-      if (await queue.countByStatus('COMPLETED') == 1) break;
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
+      final completionDeadline = DateTime.now().add(const Duration(seconds: 2));
+      while (DateTime.now().isBefore(completionDeadline)) {
+        if (await queue.countByStatus('COMPLETED') == 1) break;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
 
-    expect(adapter.appliedIds, ['q-network', 'q-network']);
-    expect(await queue.countByStatus('COMPLETED'), 1);
-    expect(await queue.countByStatus('PENDING'), 0);
+      expect(adapter.appliedIds, ['q-network', 'q-network']);
+      expect(await queue.countByStatus('COMPLETED'), 1);
+      expect(await queue.countByStatus('PENDING'), 0);
 
-    await coordinator.dispose();
-    await connectivity.dispose();
-  });
+      await coordinator.dispose();
+      await connectivity.dispose();
+    },
+  );
 
   test('does not process queued work while offline', () async {
     await enqueue('q-1');
