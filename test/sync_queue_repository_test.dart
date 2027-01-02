@@ -8,10 +8,12 @@ void main() {
 
   late AppDatabase database;
   late SyncQueueRepository repository;
+  late DateTime now;
 
   setUp(() {
     database = AppDatabase();
-    repository = SyncQueueRepository(database);
+    now = DateTime.utc(2026, 1, 1);
+    repository = SyncQueueRepository(database, clock: () => now);
   });
 
   tearDown(() async {
@@ -83,10 +85,38 @@ void main() {
     await repository.markFailed(claimed.single.id, 'temporary error');
     expect(await repository.countByStatus('PENDING'), 1);
 
+    expect(await repository.claimPending(), isEmpty);
+    now = now.add(const Duration(seconds: 5));
     claimed = await repository.claimPending();
     await repository.markFailed(claimed.single.id, 'second error');
     expect(await repository.countByStatus('FAILED'), 1);
     expect(await repository.claimPending(), isEmpty);
+  });
+
+
+  test('persists capped exponential retry schedule across repository instances', () async {
+    await enqueue('q-backoff', maxRetries: 4);
+
+    var claimed = await repository.claimPending();
+    await repository.markFailed(claimed.single.id, 'first error');
+
+    // First retry is delayed by five seconds and is not claimable early.
+    expect(await repository.claimPending(), isEmpty);
+    now = now.add(const Duration(seconds: 4));
+    expect(await repository.claimPending(), isEmpty);
+
+    // A newly-created repository sees the same durable schedule.
+    repository = SyncQueueRepository(database, clock: () => now);
+    now = now.add(const Duration(seconds: 1));
+    claimed = await repository.claimPending();
+    expect(claimed.single.id, 'q-backoff');
+    await repository.markFailed(claimed.single.id, 'second error');
+
+    // Second retry uses ten seconds, not the original five.
+    now = now.add(const Duration(seconds: 9));
+    expect(await repository.claimPending(), isEmpty);
+    now = now.add(const Duration(seconds: 1));
+    expect(await repository.claimPending(), hasLength(1));
   });
 
   test('startup recovery restores abandoned claims without changing identity or retries', () async {
