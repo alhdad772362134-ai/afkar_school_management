@@ -255,7 +255,10 @@ void main() {
       }
 
       expect(scheduledTimer, isNotNull);
-      expect(scheduledTimer!.delay, lessThanOrEqualTo(const Duration(seconds: 5)));
+      expect(
+        scheduledTimer!.delay,
+        lessThanOrEqualTo(const Duration(seconds: 5)),
+      );
       expect(scheduledTimer!.delay, greaterThan(const Duration(seconds: 4)));
       expect(await queue.countByStatus('PENDING'), 1);
 
