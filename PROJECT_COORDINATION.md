@@ -39,7 +39,7 @@ A PR is not ready to merge until its diff is reviewed, formatting/static analysi
 
 A green workflow is necessary but not sufficient; it does not prove end-to-end behavior on a physical Android device or against a hosted Supabase project.
 
-## 5. Current project status (verified 2027-01-01)
+## 5. Current project status (verified 2027-01-02)
 
 ### Integrated into main
 
@@ -56,8 +56,12 @@ The following milestones are recorded as integrated in repository history:
 - **PR #28** — recovery of abandoned `SYNCING` queue claims to `PENDING`, preserving operation identity and retry metadata.
 - **PR #29** — initial `SyncWorker` implementation and worker tests.
 - **PR #30** — lifecycle/connectivity coordinator integration and tests.
+- **PR #31** — refreshed coordination document (the current status below supersedes its historical snapshot).
+- **PR #32** — tenant-scoped remote adapter contract and contract tests.
+- **PR #33** — fake atomic idempotency/deduplication protocol and ambiguous-response replay tests.
+- **PR #34** — successive outbox batch draining, coalesced triggers, and worker reliability tests.
 
-**Current main head:** `29e2ca87a1d0b59b23527a159a28b6d666005537` (merge commit for PR #30). PR #30's head commit `8adfdeebe4d7c404aaa232877422426ff1bb821b` passed the repository Flutter quality workflow: Dart formatting, `flutter analyze --fatal-infos`, and `flutter test`. This is CI evidence for the PR head, not physical-device acceptance or proof of hosted Supabase connectivity/deployment.
+**Current main head:** PR #34 was merged with commit `39174db6569d61ce31049de2bd78dfd185f1d7e5`. Its head commit `270d99d8a992fb24b7d8f53bf3a449591cd5032a` passed Flutter quality CI (formatting, `flutter analyze --fatal-infos`, and `flutter test`). PR #34 drains successive batches, coalesces triggers, and stops after a failed batch to avoid tight-loop retries. CI is not physical-device acceptance or proof of hosted Supabase connectivity/deployment.
 
 **Issue #14:** closed. Its login/context acceptance work was completed through the merged PR sequence #19–#27. Do not reopen or treat it as outstanding without new evidence.
 
@@ -86,6 +90,14 @@ Do **not** declare the Remote Sync Worker complete until all of the following ar
 5. Tests for network loss/recovery, concurrent worker attempts, abandoned claims, and reliable draining of multiple batches without losing wake-up requests.
 6. Defined authorization and tenant/organization/branch scoping; no privileged service-role credential in the client.
 7. A reviewed deployment/migration plan and rollback notes for any server-side component. Hosted changes remain prohibited until separately authorized by the repository owner.
+
+### Step 4 reliability work (in progress)
+
+- PR #34 is integrated: successive batch draining, coalesced triggers, and failed-batch stop behavior.
+- The current follow-up branch adds regression coverage for network interruption followed by connectivity-triggered recovery, and concurrent atomic queue claims by separate claim callers.
+- Existing tests already cover local completion-persistence failure and startup recovery of abandoned claims.
+- Exponential backoff is not implemented: the current queue schema has retry counts but no `nextAttemptAt` field. Adding durable backoff requires a reviewed local schema migration and generated Drift updates; it must not be claimed complete based on retry-count tests alone.
+- The queue-claim test proves serialized local claim transactions in the current Drift test database, not multi-process coordination across independent database connections.
 
 ## 6. Approved roadmap and sequencing
 

@@ -46,6 +46,26 @@ void main() {
     expect(await repository.countByStatus('PENDING'), 1);
   });
 
+  test(
+    'concurrent claim callers receive disjoint queue entries atomically',
+    () async {
+      await enqueue('q-1');
+      await enqueue('q-2');
+
+      final claims = await Future.wait([
+        repository.claimPending(limit: 1),
+        repository.claimPending(limit: 1),
+      ]);
+
+      expect(claims[0], hasLength(1));
+      expect(claims[1], hasLength(1));
+      expect(claims[0].single.id, isNot(claims[1].single.id));
+      expect({claims[0].single.id, claims[1].single.id}, {'q-1', 'q-2'});
+      expect(await repository.countByStatus('SYNCING'), 2);
+      expect(await repository.countByStatus('PENDING'), 0);
+    },
+  );
+
   test('completed item cannot be claimed again', () async {
     await enqueue('q-1');
 
