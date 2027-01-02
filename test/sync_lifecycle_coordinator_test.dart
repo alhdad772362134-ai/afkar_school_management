@@ -308,9 +308,7 @@ void main() {
     expect(timers.single.isActive, isTrue);
 
     connectivity.emit(false);
-    final cancellationDeadline = DateTime.now().add(
-      const Duration(seconds: 2),
-    );
+    final cancellationDeadline = DateTime.now().add(const Duration(seconds: 2));
     while (timers[0].isActive &&
         DateTime.now().isBefore(cancellationDeadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
