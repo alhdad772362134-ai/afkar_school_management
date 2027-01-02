@@ -60,15 +60,17 @@ The following milestones are recorded as integrated in repository history:
 - **PR #32** — tenant-scoped remote adapter contract and contract tests.
 - **PR #33** — fake atomic idempotency/deduplication protocol and ambiguous-response replay tests.
 - **PR #34** — successive outbox batch draining, coalesced triggers, and worker reliability tests.
+- **PR #35** — additional worker reliability coverage for concurrent local claims and connectivity recovery.
+- **PR #36** — lifecycle disposal-during-initialization race fix and regression test.
 
-**Current main head:** PR #34 was merged with commit `39174db6569d61ce31049de2bd78dfd185f1d7e5`. Its head commit `270d99d8a992fb24b7d8f53bf3a449591cd5032a` passed Flutter quality CI (formatting, `flutter analyze --fatal-infos`, and `flutter test`). PR #34 drains successive batches, coalesces triggers, and stops after a failed batch to avoid tight-loop retries. CI is not physical-device acceptance or proof of hosted Supabase connectivity/deployment.
+**Current main head:** PR #36 was merged with commit `766d9022117d3a3884efaaac8b9fa695e1464e73`. PR #35 and PR #36 both passed Flutter quality CI before merge. PR #36 prevents lifecycle startup from attaching connectivity observers after disposal during worker initialization. CI is not physical-device acceptance or proof of hosted Supabase connectivity/deployment.
 
 **Issue #14:** closed. Its login/context acceptance work was completed through the merged PR sequence #19–#27. Do not reopen or treat it as outstanding without new evidence.
 
 ### Current implementation boundaries
 
 - Flutter currently provides authentication, organization/branch context selection, and a context-gated dashboard. It is not yet the full school administration product.
-- Drift database schema version 1 contains local organization/branch snapshots and the sync queue. Feature-specific academic/student tables and repositories are not yet implemented.
+- Drift database schema version 1 on current `main` contains local organization/branch snapshots and the sync queue. The pending durable-backoff PR upgrades the local schema to version 2 and adds a local retry-schedule side table. Feature-specific academic/student tables and repositories are not yet implemented.
 - The sync queue supports atomic local operation/outbox transactions, claiming, status transitions, retry accounting, and recovery of abandoned `SYNCING` claims.
 - `SyncWorker` processes local queue batches through the `RemoteSyncAdapter` interface, records remote-apply failures, and prevents overlapping batch execution within one worker instance.
 - `SyncLifecycleCoordinator` starts the worker after initialization and requests processing when the app is resumed and connectivity is available. It disposes its connectivity subscription and lifecycle observer.
@@ -94,9 +96,10 @@ Do **not** declare the Remote Sync Worker complete until all of the following ar
 ### Step 4 reliability work (in progress)
 
 - PR #34 is integrated: successive batch draining, coalesced triggers, and failed-batch stop behavior.
-- The current follow-up branch adds regression coverage for network interruption followed by connectivity-triggered recovery, and concurrent atomic queue claims by separate claim callers.
+- PR #35 added regression coverage for network interruption followed by connectivity-triggered recovery, and concurrent atomic queue claims by separate claim callers. PR #36 fixed disposal during worker initialization.
 - Existing tests already cover local completion-persistence failure and startup recovery of abandoned claims.
-- Exponential backoff is not implemented: the current queue schema has retry counts but no `nextAttemptAt` field. Adding durable backoff requires a reviewed local schema migration and generated Drift updates; it must not be claimed complete based on retry-count tests alone.
+- Durable exponential backoff is being implemented in the current follow-up PR using a local `sync_queue_retry_schedule` table keyed by the stable queue ID. The migration is local Drift/SQLite only; hosted Supabase schema is untouched. The PR adds due-time filtering, capped exponential delays, and deterministic tests proving retry delays survive repository recreation. Treat this work as pending until CI and review pass.
+- This PR persists due times and prevents early claims, but it does not yet add a timer-based wake-up while the app remains continuously online. Until that follow-up is implemented, a later lifecycle/connectivity/manual sync trigger is required after the due time.
 - The queue-claim test proves serialized local claim transactions in the current Drift test database, not multi-process coordination across independent database connections.
 
 ## 6. Approved roadmap and sequencing

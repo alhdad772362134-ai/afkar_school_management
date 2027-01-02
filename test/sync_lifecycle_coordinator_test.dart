@@ -64,10 +64,12 @@ void main() {
   late AppDatabase database;
   late SyncQueueRepository queue;
   late _FakeAdapter adapter;
+  late DateTime now;
 
   setUp(() {
     database = AppDatabase();
-    queue = SyncQueueRepository(database);
+    now = DateTime.utc(2026, 1, 1);
+    queue = SyncQueueRepository(database, clock: () => now);
     adapter = _FakeAdapter();
   });
 
@@ -155,6 +157,8 @@ void main() {
       expect(afterFailure?.status, 'PENDING');
       expect(afterFailure?.retryCount, 1);
 
+      // Connectivity recovery must respect the durable five-second backoff.
+      now = now.add(const Duration(seconds: 5));
       connectivity.emit(false);
       connectivity.emit(true);
 
