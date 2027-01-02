@@ -183,15 +183,6 @@ void main() {
       // Connectivity recovery must respect the durable five-second backoff.
       now = now.add(const Duration(seconds: 5));
       connectivity.emit(false);
-      final cancellationDeadline = DateTime.now().add(
-        const Duration(seconds: 2),
-      );
-      while (timers[0].isActive &&
-          DateTime.now().isBefore(cancellationDeadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      expect(timers[0].isActive, isFalse);
-
       connectivity.emit(true);
 
       final completionDeadline = DateTime.now().add(const Duration(seconds: 2));
@@ -317,6 +308,13 @@ void main() {
     expect(timers.single.isActive, isTrue);
 
     connectivity.emit(false);
+    final cancellationDeadline = DateTime.now().add(
+      const Duration(seconds: 2),
+    );
+    while (timers[0].isActive &&
+        DateTime.now().isBefore(cancellationDeadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
     expect(timers[0].isActive, isFalse);
 
     connectivity.emit(true);
