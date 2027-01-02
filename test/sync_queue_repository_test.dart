@@ -93,31 +93,33 @@ void main() {
     expect(await repository.claimPending(), isEmpty);
   });
 
+  test(
+    'persists capped exponential retry schedule across repository instances',
+    () async {
+      await enqueue('q-backoff', maxRetries: 4);
 
-  test('persists capped exponential retry schedule across repository instances', () async {
-    await enqueue('q-backoff', maxRetries: 4);
+      var claimed = await repository.claimPending();
+      await repository.markFailed(claimed.single.id, 'first error');
 
-    var claimed = await repository.claimPending();
-    await repository.markFailed(claimed.single.id, 'first error');
+      // First retry is delayed by five seconds and is not claimable early.
+      expect(await repository.claimPending(), isEmpty);
+      now = now.add(const Duration(seconds: 4));
+      expect(await repository.claimPending(), isEmpty);
 
-    // First retry is delayed by five seconds and is not claimable early.
-    expect(await repository.claimPending(), isEmpty);
-    now = now.add(const Duration(seconds: 4));
-    expect(await repository.claimPending(), isEmpty);
+      // A newly-created repository sees the same durable schedule.
+      repository = SyncQueueRepository(database, clock: () => now);
+      now = now.add(const Duration(seconds: 1));
+      claimed = await repository.claimPending();
+      expect(claimed.single.id, 'q-backoff');
+      await repository.markFailed(claimed.single.id, 'second error');
 
-    // A newly-created repository sees the same durable schedule.
-    repository = SyncQueueRepository(database, clock: () => now);
-    now = now.add(const Duration(seconds: 1));
-    claimed = await repository.claimPending();
-    expect(claimed.single.id, 'q-backoff');
-    await repository.markFailed(claimed.single.id, 'second error');
-
-    // Second retry uses ten seconds, not the original five.
-    now = now.add(const Duration(seconds: 9));
-    expect(await repository.claimPending(), isEmpty);
-    now = now.add(const Duration(seconds: 1));
-    expect(await repository.claimPending(), hasLength(1));
-  });
+      // Second retry uses ten seconds, not the original five.
+      now = now.add(const Duration(seconds: 9));
+      expect(await repository.claimPending(), isEmpty);
+      now = now.add(const Duration(seconds: 1));
+      expect(await repository.claimPending(), hasLength(1));
+    },
+  );
 
   test('startup recovery restores abandoned claims without changing identity or retries', () async {
     await enqueue('q-syncing');

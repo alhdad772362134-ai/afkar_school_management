@@ -104,9 +104,7 @@ class SyncQueueRepository {
   Future<void> markCompleted(String id) async {
     await _database.transaction(() async {
       final changed =
-          await (_database.update(
-                _database.syncQueueTable,
-              )..where(
+          await (_database.update(_database.syncQueueTable)..where(
                 (row) => row.id.equals(id) & row.status.equals('SYNCING'),
               ))
               .write(
@@ -185,7 +183,9 @@ class SyncQueueRepository {
       if (milliseconds >= maximum / 2) return maxRetryDelay;
       milliseconds *= 2;
     }
-    return Duration(milliseconds: milliseconds > maximum ? maximum : milliseconds);
+    return Duration(
+      milliseconds: milliseconds > maximum ? maximum : milliseconds,
+    );
   }
 
   Future<int> countByStatus(String status) {
